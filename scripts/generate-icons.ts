@@ -1,8 +1,9 @@
+import { mkdir } from "node:fs/promises";
 // Generates every PWA icon PNG in public/icons/ from a tiny hand-authored
 // pixel-art grid, so the icons are reproducible and reviewable as code
 // rather than committed as opaque binaries someone hand-exported once.
 //
-// No image library, and none was added: Deno has everything needed to write
+// No image library, and none was added: Bun has everything needed to write
 // a valid PNG by hand —
 //   - CompressionStream("deflate") implements RFC1950 zlib-format DEFLATE,
 //     which is exactly the compressed format a PNG IDAT chunk's payload
@@ -246,9 +247,9 @@ async function writeIcon(
   const { width, height, rgba } = upscale(grid, scale);
   const png = await encodePng(width, height, rgba);
   const outDir = new URL("../public/icons/", import.meta.url);
-  await Deno.mkdir(outDir, { recursive: true });
+  await mkdir(outDir, { recursive: true });
   const path = new URL(filename, outDir);
-  await Deno.writeFile(path, png);
+  await Bun.write(path, png);
   console.log(`wrote ${filename} (${width}x${height})`);
 }
 

@@ -2,7 +2,7 @@
  * Copies selected hand-painted recordings from painting-local into a stable
  * test fixture. Tests then replay real sessions without network credentials.
  *
- * deno run --allow-env --allow-net --allow-write scripts/capture-live-replay-fixtures.ts
+ * bun scripts/capture-live-replay-fixtures.ts
  */
 import { createDb, pullEventsSince } from "../src/server/db.ts";
 
@@ -35,7 +35,7 @@ const recordings = await Promise.all(canvases.map(async ({ id, title }) => {
   };
 }));
 
-await Deno.writeTextFile(
+await Bun.write(
   new URL("../tests/fixtures/live-paintings.json", import.meta.url),
   `${JSON.stringify({ recordings }, null, 2)}\n`,
 );

@@ -2,7 +2,7 @@
 //
 // Pure request-classification logic for src/client/sw.js, pulled out on its
 // own so it can be unit-tested under the project's normal dom lib — sw.js
-// itself needs the webworker lib (see deno.worker.json) to type-check its
+// itself needs the webworker lib (see tsconfig.worker.json) to type-check its
 // ServiceWorkerGlobalScope/FetchEvent usage, and mixing dom + webworker libs
 // in one program doesn't work. This module touches neither: no `self`,
 // `caches`, or `clients` — just pathname/method/mode in, a RouteKind out.

@@ -29,6 +29,8 @@
 // hash of a small file, computed once per process; that is cheap insurance
 // against a real maintenance hazard.
 
+import { fileURLToPath } from "node:url";
+
 // sw.js and sw-routing.js are served unhashed at fixed URLs by their own
 // routes in main.ts (a service worker has no import map to redirect a
 // relative specifier through, and a hashed, immutably-cached service
@@ -43,33 +45,28 @@ const sharedDirectory = new URL("../shared/", import.meta.url);
 const publicDirectory = new URL("../../public/", import.meta.url);
 
 /**
- * Sorted list of `*.js` filenames directly inside `directory`, minus
- * `excluded` (defaults to none). Sorting keeps enumeration order
- * deterministic across processes and Deno.readDir's unspecified iteration
- * order, which matters for `manifestDigest` stability.
+ * Sorted list of the files directly inside `directory` that match `pattern`.
+ * Sorting keeps enumeration order deterministic across processes and the
+ * file system's unspecified order, which matters for `manifestDigest`
+ * stability.
  */
+async function listFiles(pattern: string, directory: URL): Promise<string[]> {
+  const files = new Bun.Glob(pattern).scan({ cwd: fileURLToPath(directory) });
+  return (await Array.fromAsync(files)).sort();
+}
+
+/** `*.js` files directly inside `directory`, minus `excluded` (defaults to none). */
 async function listJsFiles(
   directory: URL,
   excluded: Set<string> = new Set(),
 ): Promise<string[]> {
-  const names: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
-    if (entry.isFile && entry.name.endsWith(".js") && !excluded.has(entry.name)) {
-      names.push(entry.name);
-    }
-  }
-  return names.sort();
+  const names = await listFiles("*.js", directory);
+  return names.filter((name) => !excluded.has(name));
 }
 
 /** Sorted list of `*.css` filenames directly inside `public/`. */
 async function listCssFiles(): Promise<string[]> {
-  const names: string[] = [];
-  for await (const entry of Deno.readDir(publicDirectory)) {
-    if (entry.isFile && entry.name.endsWith(".css")) {
-      names.push(entry.name);
-    }
-  }
-  return names.sort();
+  return await listFiles("*.css", publicDirectory);
 }
 
 const JS_CONTENT_TYPE = "application/javascript; charset=utf-8";
@@ -196,7 +193,7 @@ export async function computeAssetManifest(
   for (const spec of specs) {
     let hashedPath = spec.logicalPath;
     if (!devMode) {
-      const bytes = await Deno.readFile(spec.sourceUrl);
+      const bytes = await Bun.file(spec.sourceUrl).bytes();
       const hash = await contentHash(bytes);
       hashedPath = hashedPathFor(spec.logicalPath, hash);
     }
@@ -237,7 +234,7 @@ export function getAssetManifest(devMode: boolean): Promise<AssetManifest> {
 export async function readAsset(
   entry: AssetManifestEntry,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  return await Deno.readFile(entry.sourceUrl);
+  return await Bun.file(entry.sourceUrl).bytes();
 }
 
 /**

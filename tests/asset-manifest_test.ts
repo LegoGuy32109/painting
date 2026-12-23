@@ -1,4 +1,6 @@
-import { assertEquals, assertMatch, assertNotEquals } from "@std/assert";
+import { test } from "bun:test";
+import { readdir } from "node:fs/promises";
+import { assertEquals, assertMatch, assertNotEquals } from "./support/assert.ts";
 import {
   buildImportMap,
   computeAssetManifest,
@@ -18,21 +20,15 @@ async function jsFileNames(
   directory: URL,
   excluded: Set<string>,
 ): Promise<string[]> {
-  const names: string[] = [];
-  for await (const entry of Deno.readDir(directory)) {
-    if (
-      entry.isFile && entry.name.endsWith(".js") && !excluded.has(entry.name)
-    ) {
-      names.push(entry.name);
-    }
-  }
-  return names.sort();
+  const names = await readdir(directory);
+  return names.filter((name) => name.endsWith(".js") && !excluded.has(name))
+    .sort();
 }
 
 const clientDirectory = new URL("../src/client/", import.meta.url);
 const sharedDirectory = new URL("../src/shared/", import.meta.url);
 
-Deno.test("contentHash is stable for identical bytes and changes when bytes change", async () => {
+test("contentHash is stable for identical bytes and changes when bytes change", async () => {
   const a = await contentHash(new TextEncoder().encode("hello"));
   const b = await contentHash(new TextEncoder().encode("hello"));
   const c = await contentHash(new TextEncoder().encode("hello!"));
@@ -42,7 +38,7 @@ Deno.test("contentHash is stable for identical bytes and changes when bytes chan
   assertNotEquals(a, c);
 });
 
-Deno.test("hashedPathFor inserts the hash immediately before the extension", () => {
+test("hashedPathFor inserts the hash immediately before the extension", () => {
   assertEquals(hashedPathFor("/app.js", "a1b2c3d4"), "/app.a1b2c3d4.js");
   assertEquals(
     hashedPathFor("/shared/compose.js", "deadbeef"),
@@ -51,7 +47,7 @@ Deno.test("hashedPathFor inserts the hash immediately before the extension", () 
   assertEquals(hashedPathFor("/base.css", "00000000"), "/base.00000000.css");
 });
 
-Deno.test("digestManifest is order-independent and changes when any entry's hashed path changes", async () => {
+test("digestManifest is order-independent and changes when any entry's hashed path changes", async () => {
   const base = [
     { logicalPath: "/a.js", hashedPath: "/a.111.js" },
     { logicalPath: "/b.js", hashedPath: "/b.222.js" },
@@ -67,7 +63,7 @@ Deno.test("digestManifest is order-independent and changes when any entry's hash
   assertNotEquals(baseDigest, await digestManifest(changed));
 });
 
-Deno.test("digestManifest depends only on content, not on the order entries were enumerated in", async () => {
+test("digestManifest depends only on content, not on the order entries were enumerated in", async () => {
   // Directory enumeration order is unspecified, so if computeAssetManifest
   // fed digestManifest un-sorted entries, the digest would thrash between
   // otherwise-identical runs/processes. Simulate several arbitrary
@@ -86,7 +82,7 @@ Deno.test("digestManifest depends only on content, not on the order entries were
   assertEquals(digest, await digestManifest(reversed));
 });
 
-Deno.test("computeAssetManifest(prod) hashes every served file distinctly and deterministically", async () => {
+test("computeAssetManifest(prod) hashes every served file distinctly and deterministically", async () => {
   const first = await computeAssetManifest(false);
   const second = await computeAssetManifest(false);
 
@@ -116,7 +112,7 @@ Deno.test("computeAssetManifest(prod) hashes every served file distinctly and de
   );
 });
 
-Deno.test("computeAssetManifest's client/shared entries are exactly the live directory contents, not a hand-maintained list", async () => {
+test("computeAssetManifest's client/shared entries are exactly the live directory contents, not a hand-maintained list", async () => {
   // This is the regression test for the bug this module used to have: a
   // newly added src/client/*.js or src/shared/*.js file must appear in the
   // manifest with no code change required. Asserting the manifest's set is
@@ -153,7 +149,7 @@ Deno.test("computeAssetManifest's client/shared entries are exactly the live dir
   assertEquals(expectedShared.includes("transfer-code.js"), true);
 });
 
-Deno.test("computeAssetManifest excludes the service worker and its routing helper", async () => {
+test("computeAssetManifest excludes the service worker and its routing helper", async () => {
   const manifest = await computeAssetManifest(false);
   // Both are served unhashed at fixed URLs by their own routes in main.ts.
   // A hashed, immutably-cached service worker could never update itself,
@@ -167,7 +163,7 @@ Deno.test("computeAssetManifest excludes the service worker and its routing help
   }
 });
 
-Deno.test("computeAssetManifest excludes declaration files but includes jpaint.js", async () => {
+test("computeAssetManifest excludes declaration files but includes jpaint.js", async () => {
   const manifest = await computeAssetManifest(false);
   for (const entry of manifest.entries) {
     assertEquals(entry.logicalPath.endsWith(".d.ts"), false);
@@ -183,7 +179,7 @@ Deno.test("computeAssetManifest excludes declaration files but includes jpaint.j
   );
 });
 
-Deno.test("computeAssetManifest includes shared modules never referenced by a <script src>", async () => {
+test("computeAssetManifest includes shared modules never referenced by a <script src>", async () => {
   const manifest = await computeAssetManifest(false);
   // local-db.js and the shared/*.js modules are only ever reached through a
   // relative import inside another module, never a direct entry point — the
@@ -205,7 +201,7 @@ Deno.test("computeAssetManifest includes shared modules never referenced by a <s
   }
 });
 
-Deno.test("computeAssetManifest(dev) is an identity map with a fixed digest", async () => {
+test("computeAssetManifest(dev) is an identity map with a fixed digest", async () => {
   const manifest = await computeAssetManifest(true);
   assertEquals(manifest.devMode, true);
   assertEquals(manifest.manifestDigest, "dev");
@@ -214,7 +210,7 @@ Deno.test("computeAssetManifest(dev) is an identity map with a fixed digest", as
   }
 });
 
-Deno.test("buildImportMap covers the full client+shared module graph, not just entry points", async () => {
+test("buildImportMap covers the full client+shared module graph, not just entry points", async () => {
   const manifest = await computeAssetManifest(false);
   const importMap = buildImportMap(manifest);
 

@@ -1,9 +1,9 @@
 // @ts-check
 
-/** @typedef {import("../shared/paint-types.d.ts").CanvasReplayResponse} CanvasReplayResponse */
-/** @typedef {import("../shared/paint-types.d.ts").CompletedFeedResponse} CompletedFeedResponse */
-/** @typedef {import("../shared/paint-types.d.ts").LiveStreamMessage} LiveStreamMessage */
-/** @typedef {import("../shared/paint-types.d.ts").PublicCanvas} PublicCanvas */
+/** @typedef {import("../shared/paint-types.js").CanvasReplayResponse} CanvasReplayResponse */
+/** @typedef {import("../shared/paint-types.js").CompletedFeedResponse} CompletedFeedResponse */
+/** @typedef {import("../shared/paint-types.js").LiveStreamMessage} LiveStreamMessage */
+/** @typedef {import("../shared/paint-types.js").PublicCanvas} PublicCanvas */
 /** @typedef {{ canvas: PublicCanvas, kind: "active" | "completed" }} ParadeCandidate */
 /** @typedef {{ index: number, id: string | null, kind: "active" | "completed" | "placeholder", figure: HTMLElement, context: CanvasRenderingContext2D, title: HTMLElement, author: HTMLElement, state: HTMLElement, pixels: Int32Array, replay: LiveReplay | null, timeline: CanvasReplayResponse | null, nextStep: number, playbackStartedAt: number, playbackDurationMs: number, assignment: number, hydrating: boolean, pendingCandidate: ParadeCandidate | null }} ParadeSlot */
 
@@ -54,8 +54,10 @@ class PaintingParade extends HTMLElement {
     /** @type {ResizeObserver | null} */
     this.resizeObserver = null;
     this.resizeFrame = 0;
-    this.drainTimer = 0;
-    this.completedResumeTimer = 0;
+    /** @type {ReturnType<typeof setInterval> | undefined} */
+    this.drainTimer = undefined;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    this.completedResumeTimer = undefined;
     this.fetchingCompleted = false;
     this.hidden = document.visibilityState !== "visible";
     this.liveSynced = false;

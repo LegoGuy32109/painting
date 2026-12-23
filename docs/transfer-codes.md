@@ -118,9 +118,9 @@ Both routes return `429` with `retry-after` once their bucket empties.
 LAST comma-separated entry (`clientIp()` in `src/server/main.ts`) — the
 entry the closest, most-trusted proxy hop appended, as opposed to the
 FIRST entry, which is whatever the original client sent and is entirely
-attacker-controlled. On this app's single-hop Deno Deploy topology, that
-last entry is the address Deno Deploy's own edge recorded. `remoteAddr`
-from `Deno.serve`'s handler info is used only as a local-dev fallback (no
+attacker-controlled. On this app's single-hop topology, that
+last entry is the address Vercel's own edge recorded. The address from Bun's
+`server.requestIP()` is used only as a local-dev fallback (no
 proxy in front there, so it genuinely is the caller); a request with
 neither collapses to the literal string `"unknown"`, so every such caller
 shares one bucket — this fails SAFE (over-throttling a shared bucket, not

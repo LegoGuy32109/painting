@@ -1,4 +1,5 @@
-import { assertEquals, assertExists } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals, assertExists } from "./support/assert.ts";
 import { parseLiveStreamMessage } from "../src/client/live-stream-message.js";
 
 const canvas = {
@@ -10,7 +11,7 @@ const canvas = {
   completedAt: null,
 };
 
-Deno.test("live-stream parser accepts every protocol message", () => {
+test("live-stream parser accepts every protocol message", () => {
   const messages = [
     { version: 1, type: "sync", canvases: [{ canvas, headSequence: 2 }] },
     { version: 1, type: "snapshot", canvas, headSequence: 2 },
@@ -29,7 +30,7 @@ Deno.test("live-stream parser accepts every protocol message", () => {
   }
 });
 
-Deno.test("live-stream parser rejects malformed and unsupported payloads", () => {
+test("live-stream parser rejects malformed and unsupported payloads", () => {
   const invalid = [
     "not json",
     JSON.stringify({ version: 2, type: "sync", canvases: [] }),

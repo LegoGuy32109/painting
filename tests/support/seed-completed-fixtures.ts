@@ -31,9 +31,7 @@ export async function seedCompletedFixtures(
   minimumCount = 21,
 ): Promise<string[]> {
   const fixture = JSON.parse(
-    await Deno.readTextFile(
-      new URL("../fixtures/live-paintings.json", import.meta.url),
-    ),
+    await Bun.file(new URL("../fixtures/live-paintings.json", import.meta.url)).text(),
   ) as { recordings: FixtureRecording[] };
   const ids: string[] = [];
   const count = Math.max(minimumCount, fixture.recordings.length);

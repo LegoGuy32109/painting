@@ -1,9 +1,10 @@
+import { test } from "bun:test";
 import {
   assertEquals,
   assertMatch,
   assertStrictEquals,
   assertThrows,
-} from "@std/assert";
+} from "./support/assert.ts";
 import {
   base64Url,
   derivedKey,
@@ -14,14 +15,14 @@ import {
 } from "../src/server/signing-keys.ts";
 
 // PAINTING_KEYS is process-wide cached (see rawKeyset() in signing-keys.ts),
-// so only the FIRST test file (across the whole `deno test` run) to actually
+// so only the FIRST test file (across the whole `bun test` run) to actually
 // touch that cache determines its value — guest-session_test.ts sets it
 // unconditionally for its own rotation tests, which always wins when the
 // full suite runs together. This guarded set only matters when this file
 // runs on its own.
-if (!Deno.env.get("PAINTING_KEYS")) {
+if (!Bun.env.PAINTING_KEYS) {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  Deno.env.set("PAINTING_KEYS", `solo:${base64Url(bytes)}`);
+  Bun.env.PAINTING_KEYS = `solo:${base64Url(bytes)}`;
 }
 
 function key(bytes: number[]): string {
@@ -31,7 +32,7 @@ function key(bytes: number[]): string {
 const VALID_KEY_A = key(Array.from({ length: 32 }, (_, i) => i));
 const VALID_KEY_B = key(Array.from({ length: 32 }, (_, i) => 31 - i));
 
-Deno.test("parsePaintingKeysEnv accepts a valid multi-entry keyset, primary is the first entry", () => {
+test("parsePaintingKeysEnv accepts a valid multi-entry keyset, primary is the first entry", () => {
   const parsed = parsePaintingKeysEnv(`k1:${VALID_KEY_A},k2:${VALID_KEY_B}`);
   assertEquals(parsed.primaryKid, "k1");
   assertEquals(parsed.keys.size, 2);
@@ -39,28 +40,28 @@ Deno.test("parsePaintingKeysEnv accepts a valid multi-entry keyset, primary is t
   assertEquals(parsed.keys.get("k2")?.byteLength, 32);
 });
 
-Deno.test("parsePaintingKeysEnv rejects an empty or missing keyset", () => {
+test("parsePaintingKeysEnv rejects an empty or missing keyset", () => {
   assertThrows(() => parsePaintingKeysEnv(undefined));
   assertThrows(() => parsePaintingKeysEnv(""));
   assertThrows(() => parsePaintingKeysEnv("   ,  ,  "));
 });
 
-Deno.test("parsePaintingKeysEnv rejects a malformed entry (missing colon)", () => {
+test("parsePaintingKeysEnv rejects a malformed entry (missing colon)", () => {
   assertThrows(() => parsePaintingKeysEnv(`k1${VALID_KEY_A}`));
 });
 
-Deno.test("parsePaintingKeysEnv rejects an invalid kid", () => {
+test("parsePaintingKeysEnv rejects an invalid kid", () => {
   assertThrows(() => parsePaintingKeysEnv(`Not_Valid:${VALID_KEY_A}`));
   assertThrows(() =>
     parsePaintingKeysEnv(`this-kid-is-too-long-for-the-pattern:${VALID_KEY_A}`)
   );
 });
 
-Deno.test("parsePaintingKeysEnv rejects bad base64url", () => {
+test("parsePaintingKeysEnv rejects bad base64url", () => {
   assertThrows(() => parsePaintingKeysEnv("k1:not base64url!!"));
 });
 
-Deno.test("parsePaintingKeysEnv rejects a key that doesn't decode to exactly 32 bytes", () => {
+test("parsePaintingKeysEnv rejects a key that doesn't decode to exactly 32 bytes", () => {
   assertThrows(() =>
     parsePaintingKeysEnv(`k1:${base64Url(new Uint8Array(16))}`)
   );
@@ -69,13 +70,13 @@ Deno.test("parsePaintingKeysEnv rejects a key that doesn't decode to exactly 32 
   );
 });
 
-Deno.test("parsePaintingKeysEnv rejects a duplicate kid", () => {
+test("parsePaintingKeysEnv rejects a duplicate kid", () => {
   assertThrows(() =>
     parsePaintingKeysEnv(`k1:${VALID_KEY_A},k1:${VALID_KEY_B}`)
   );
 });
 
-Deno.test("HKDF domain separation: a payload signed under guest-session does not verify under merge-token", async () => {
+test("HKDF domain separation: a payload signed under guest-session does not verify under merge-token", async () => {
   const kid = primaryKid();
   const payload = "some-token-payload";
   const signature = await signPayload("guest-session", payload);
@@ -98,7 +99,7 @@ Deno.test("HKDF domain separation: a payload signed under guest-session does not
   );
 });
 
-Deno.test("signPayload/verifyPayload round-trip under the primary kid", async () => {
+test("signPayload/verifyPayload round-trip under the primary kid", async () => {
   const kid = primaryKid();
   const payload = "round-trip-payload";
   const signature = await signPayload("guest-session", payload);
@@ -109,7 +110,7 @@ Deno.test("signPayload/verifyPayload round-trip under the primary kid", async ()
   );
 });
 
-Deno.test("verifyPayload rejects a tampered signature", async () => {
+test("verifyPayload rejects a tampered signature", async () => {
   const kid = primaryKid();
   const payload = "tamper-me";
   const signature = await signPayload("guest-session", payload);
@@ -122,7 +123,7 @@ Deno.test("verifyPayload rejects a tampered signature", async () => {
   );
 });
 
-Deno.test("verifyPayload rejects an unknown kid without throwing", async () => {
+test("verifyPayload rejects an unknown kid without throwing", async () => {
   const payload = "unknown-kid-payload";
   const signature = await signPayload("guest-session", payload);
   assertEquals(
@@ -131,7 +132,7 @@ Deno.test("verifyPayload rejects an unknown kid without throwing", async () => {
   );
 });
 
-Deno.test("derived keys are memoized: repeated kid/purpose returns the same CryptoKey instance", async () => {
+test("derived keys are memoized: repeated kid/purpose returns the same CryptoKey instance", async () => {
   const kid = primaryKid();
   const first = await derivedKey(kid, "guest-session");
   const second = await derivedKey(kid, "guest-session");

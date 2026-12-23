@@ -1,4 +1,10 @@
-import { assertEquals, assertMatch, assertRejects } from "@std/assert";
+import { test } from "bun:test";
+import {
+  assertEquals,
+  assertMatch,
+  assertRejects,
+  assertThrows,
+} from "./support/assert.ts";
 import {
   appendEvents,
   completeCanvas,
@@ -11,6 +17,7 @@ import {
   deleteCredential,
   deleteGuestDraft,
   ensureProfile,
+  getCanvasOwnerId,
   getCompletedCanvas,
   getOrCreateDraft,
   getProfile,
@@ -25,12 +32,17 @@ import {
 import { migrateDatabase } from "../src/server/migrations.ts";
 import { ulid } from "../src/shared/ulid.js";
 import { backfillProfiles } from "../scripts/backfill-profiles.ts";
+import {
+  applyMoves,
+  listOwners,
+  planMoves,
+} from "../scripts/move-paintings.ts";
 
 const db = createDb();
 await migrateDatabase(db);
 
-const dbUrl = Deno.env.get("TURSO_DB_URL")!;
-const dbToken = Deno.env.get("TURSO_DB_TOKEN")!;
+const dbUrl = Bun.env.TURSO_DB_URL!;
+const dbToken = Bun.env.TURSO_DB_TOKEN!;
 
 const TEST_OWNER = "test-owner";
 
@@ -44,7 +56,7 @@ async function makeCanvas(): Promise<string> {
   return id;
 }
 
-Deno.test("one guest can have only one draft", async () => {
+test("one guest can have only one draft", async () => {
   const owner = `draft-owner-${ulid()}`;
   const firstId = ulid();
   const secondId = ulid();
@@ -62,7 +74,7 @@ Deno.test("one guest can have only one draft", async () => {
   }
 });
 
-Deno.test("getOrCreateDraft falls back to a fresh id when the preferred id is owned by someone else", async () => {
+test("getOrCreateDraft falls back to a fresh id when the preferred id is owned by someone else", async () => {
   const otherOwner = `draft-owner-${ulid()}`;
   const thisOwner = `draft-owner-${ulid()}`;
   const contestedId = ulid();
@@ -89,7 +101,7 @@ Deno.test("getOrCreateDraft falls back to a fresh id when the preferred id is ow
   }
 });
 
-Deno.test("only an owner can delete their completed canvas", async () => {
+test("only an owner can delete their completed canvas", async () => {
   const canvasId = await makeCanvas();
   const access = await db.execute({
     sql: "SELECT owner_id FROM canvases WHERE id = ?",
@@ -108,7 +120,7 @@ async function dropCanvas(id: string): Promise<void> {
   await db.execute({ sql: "DELETE FROM canvases WHERE id = ?", args: [id] });
 }
 
-Deno.test("migrateDatabase() is idempotent", async () => {
+test("migrateDatabase() is idempotent", async () => {
   await migrateDatabase(db);
   await migrateDatabase(db);
 });
@@ -141,7 +153,7 @@ async function seedEvent(canvasId: string): Promise<void> {
 // production, which quietly accumulated 768 orphaned canvas_events rows
 // against 14 live canvases before anyone looked. The invariant worth
 // testing is that the app's own delete paths clean up regardless.
-Deno.test("deleting a completed canvas removes its events with foreign keys off", async () => {
+test("deleting a completed canvas removes its events with foreign keys off", async () => {
   await db.execute("PRAGMA foreign_keys = OFF");
   try {
     const canvasId = await makeCanvas();
@@ -162,7 +174,7 @@ Deno.test("deleting a completed canvas removes its events with foreign keys off"
   }
 });
 
-Deno.test("deleting a draft removes its events with foreign keys off", async () => {
+test("deleting a draft removes its events with foreign keys off", async () => {
   await db.execute("PRAGMA foreign_keys = OFF");
   const owner = `draft-delete-${ulid()}`;
   try {
@@ -187,7 +199,7 @@ Deno.test("deleting a draft removes its events with foreign keys off", async () 
 // Without that, a DELETE that legitimately matches nothing still reaches
 // the events table — turning "you don't own this, request rejected" into
 // "your painting's history is gone."
-Deno.test("a rejected canvas delete leaves the owner's events untouched", async () => {
+test("a rejected canvas delete leaves the owner's events untouched", async () => {
   await db.execute("PRAGMA foreign_keys = OFF");
   let canvasId = "";
   try {
@@ -219,7 +231,7 @@ Deno.test("a rejected canvas delete leaves the owner's events untouched", async 
   }
 });
 
-Deno.test("CHECK constraint rejects an invalid event kind", async () => {
+test("CHECK constraint rejects an invalid event kind", async () => {
   const canvasId = await makeCanvas();
   await assertRejects(() =>
     db.execute({
@@ -232,7 +244,7 @@ Deno.test("CHECK constraint rejects an invalid event kind", async () => {
   await dropCanvas(canvasId);
 });
 
-Deno.test("UNIQUE(id) makes a retried push idempotent", async () => {
+test("UNIQUE(id) makes a retried push idempotent", async () => {
   const canvasId = await makeCanvas();
   const eventId = ulid();
   const push = () =>
@@ -255,7 +267,7 @@ Deno.test("UNIQUE(id) makes a retried push idempotent", async () => {
   await dropCanvas(canvasId);
 });
 
-Deno.test("undo event references its stroke via revertsId", async () => {
+test("undo event references its stroke via revertsId", async () => {
   const canvasId = await makeCanvas();
   const strokeId = ulid();
   await appendEvents(
@@ -283,7 +295,7 @@ Deno.test("undo event references its stroke via revertsId", async () => {
   await dropCanvas(canvasId);
 });
 
-Deno.test("pullEventsSince only returns events after the given sequence", async () => {
+test("pullEventsSince only returns events after the given sequence", async () => {
   const canvasId = await makeCanvas();
   await appendEvents(
     dbUrl,
@@ -311,7 +323,7 @@ Deno.test("pullEventsSince only returns events after the given sequence", async 
   await dropCanvas(canvasId);
 });
 
-Deno.test("client_reported_active + last_stroke_at index drives the homescreen query", async () => {
+test("client_reported_active + last_stroke_at index drives the homescreen query", async () => {
   const active = await makeCanvas();
   const inactive = await makeCanvas();
   await appendEvents(
@@ -339,7 +351,7 @@ Deno.test("client_reported_active + last_stroke_at index drives the homescreen q
   await dropCanvas(inactive);
 });
 
-Deno.test("completeCanvas sets title/completedAt and forces active=false, visible in recently-completed", async () => {
+test("completeCanvas sets title/completedAt and forces active=false, visible in recently-completed", async () => {
   const canvasId = await makeCanvas();
   await appendEvents(
     dbUrl,
@@ -388,7 +400,7 @@ Deno.test("completeCanvas sets title/completedAt and forces active=false, visibl
   await dropCanvas(canvasId);
 });
 
-Deno.test("concurrent pushes to DIFFERENT canvases both succeed without conflict", async () => {
+test("concurrent pushes to DIFFERENT canvases both succeed without conflict", async () => {
   const a = await makeCanvas();
   const b = await makeCanvas();
 
@@ -418,7 +430,7 @@ Deno.test("concurrent pushes to DIFFERENT canvases both succeed without conflict
   await dropCanvas(b);
 });
 
-Deno.test("concurrent pushes to the SAME canvas both land via automatic conflict retry", async () => {
+test("concurrent pushes to the SAME canvas both land via automatic conflict retry", async () => {
   const canvasId = await makeCanvas();
 
   const results = await Promise.allSettled([
@@ -470,7 +482,7 @@ Deno.test("concurrent pushes to the SAME canvas both land via automatic conflict
 // architecture already rules out. This test targets the concurrency this
 // app can actually generate, with headroom, and guards the retry logic
 // itself against regression.
-Deno.test("a few concurrent multi-event pushes to the SAME canvas all land, none crash or get lost", async () => {
+test("a few concurrent multi-event pushes to the SAME canvas all land, none crash or get lost", async () => {
   const canvasId = await makeCanvas();
   const PUSH_COUNT = 5;
   const EVENTS_PER_PUSH = 3;
@@ -509,7 +521,7 @@ async function dropProfile(id: string): Promise<void> {
   await db.execute({ sql: "DELETE FROM profiles WHERE id = ?", args: [id] });
 }
 
-Deno.test("ensureProfile creates a row once and only touches last_seen_at afterward", async () => {
+test("ensureProfile creates a row once and only touches last_seen_at afterward", async () => {
   const id = `profile-owner-${ulid()}`;
   try {
     const first = await ensureProfile(db, id, 1000);
@@ -547,7 +559,7 @@ Deno.test("ensureProfile creates a row once and only touches last_seen_at afterw
   }
 });
 
-Deno.test("countCredentials and isHandleTaken reflect real rows", async () => {
+test("countCredentials and isHandleTaken reflect real rows", async () => {
   const id = `profile-owner-${ulid()}`;
   const handle = `Test Handle ${ulid().slice(0, 4)}`;
   try {
@@ -577,11 +589,11 @@ Deno.test("countCredentials and isHandleTaken reflect real rows", async () => {
   }
 });
 
-Deno.test("getProfile returns null for a profile that was never created", async () => {
+test("getProfile returns null for a profile that was never created", async () => {
   assertEquals(await getProfile(db, `profile-owner-${ulid()}`), null);
 });
 
-Deno.test("backfillProfiles creates one profile per distinct owner_id, each with its own user_handle", async () => {
+test("backfillProfiles creates one profile per distinct owner_id, each with its own user_handle", async () => {
   const ownerA = `backfill-owner-${ulid()}`;
   const ownerB = `backfill-owner-${ulid()}`;
   const canvasA1 = await makeCanvasFor(ownerA, 1_000);
@@ -624,6 +636,66 @@ Deno.test("backfillProfiles creates one profile per distinct owner_id, each with
   }
 });
 
+test("moving paintings gives an account every completed painting and one draft, and deletes nothing", async () => {
+  const oldAccount = `move-old-${ulid()}`;
+  const guest = `move-guest-${ulid()}`;
+  const newAccount = `move-new-${ulid()}`;
+  const bystander = `move-bystander-${ulid()}`;
+  const owners = [oldAccount, guest, newAccount, bystander];
+  const completed = [
+    await makeCanvasFor(oldAccount, 1_000),
+    await makeCanvasFor(oldAccount, 2_000),
+    await makeCanvasFor(guest, 3_000),
+  ];
+  const untouched = await makeCanvasFor(bystander, 4_000);
+  const oldDraft = ulid();
+  const guestDraft = ulid();
+  await createCanvas(db, oldDraft, oldAccount, emptyPixels(), 5_000);
+  await createCanvas(db, guestDraft, guest, emptyPixels(), 6_000);
+  try {
+    for (const owner of owners) await ensureProfile(db, owner, 1_000);
+    const { handle } = (await getProfile(db, newAccount))!;
+
+    // Nobody could sign in to see the paintings.
+    const before = await listOwners(db);
+    assertThrows(() => planMoves(before, [oldAccount], newAccount));
+
+    await insertCredential(db, {
+      credentialId: `credential-${newAccount}`,
+      profileId: newAccount,
+      publicKey: new Uint8Array([1]),
+      counter: 0,
+      transports: null,
+      aaguid: null,
+      backupEligible: false,
+      backedUp: false,
+      createdAt: 1_000,
+    });
+    const listed = await listOwners(db);
+    assertThrows(() => planMoves(listed, [newAccount], newAccount));
+    assertThrows(() => planMoves(listed, ["nobody"], newAccount));
+
+    const moves = planMoves(listed, [oldAccount, guest], handle!);
+    assertEquals(moves.map((move) => move.movesDraft), [true, false]);
+    await applyMoves(db, moves);
+
+    for (const id of [...completed, oldDraft]) {
+      assertEquals(await getCanvasOwnerId(db, id), newAccount);
+    }
+    assertEquals(await getCanvasOwnerId(db, guestDraft), guest);
+    assertEquals(await getCanvasOwnerId(db, untouched), bystander);
+  } finally {
+    for (const id of [...completed, untouched, oldDraft, guestDraft]) {
+      await dropCanvas(id);
+    }
+    await db.execute({
+      sql: "DELETE FROM credentials WHERE profile_id = ?",
+      args: [newAccount],
+    });
+    for (const owner of owners) await dropProfile(owner);
+  }
+});
+
 async function makeCanvasFor(
   ownerId: string,
   createdAt: number,
@@ -639,7 +711,7 @@ async function makeCanvasFor(
   return id;
 }
 
-Deno.test("ensureProfile mints a handle on first creation and never changes it on later calls", async () => {
+test("ensureProfile mints a handle on first creation and never changes it on later calls", async () => {
   const id = `profile-owner-${ulid()}`;
   try {
     const first = await ensureProfile(db, id, 1000);
@@ -656,7 +728,7 @@ Deno.test("ensureProfile mints a handle on first creation and never changes it o
   }
 });
 
-Deno.test("renameHandle returns conflict on a duplicate and ok otherwise", async () => {
+test("renameHandle returns conflict on a duplicate and ok otherwise", async () => {
   const idA = `profile-owner-${ulid()}`;
   const idB = `profile-owner-${ulid()}`;
   try {
@@ -676,7 +748,7 @@ Deno.test("renameHandle returns conflict on a duplicate and ok otherwise", async
   }
 });
 
-Deno.test("deleteCredential refuses to remove the last credential for a profile", async () => {
+test("deleteCredential refuses to remove the last credential for a profile", async () => {
   const id = `profile-owner-${ulid()}`;
   const credentialA = ulid();
   const credentialB = ulid();
@@ -725,7 +797,7 @@ Deno.test("deleteCredential refuses to remove the last credential for a profile"
   }
 });
 
-Deno.test("webauthn challenges are single-use, TTL-bound, and bound to the issuing profile", async () => {
+test("webauthn challenges are single-use, TTL-bound, and bound to the issuing profile", async () => {
   const profileId = `profile-owner-${ulid()}`;
   const otherProfileId = `profile-owner-${ulid()}`;
   const challenge = `challenge-${ulid()}`;
@@ -798,7 +870,7 @@ Deno.test("webauthn challenges are single-use, TTL-bound, and bound to the issui
   }
 });
 
-Deno.test("createChallenge opportunistically sweeps expired rows", async () => {
+test("createChallenge opportunistically sweeps expired rows", async () => {
   const expiredChallenge = `expired-${ulid()}`;
   const now = Date.now();
   try {
@@ -828,7 +900,7 @@ Deno.test("createChallenge opportunistically sweeps expired rows", async () => {
   }
 });
 
-Deno.test("author is a LEFT JOIN: a completed canvas whose owner has no profile row is still returned, with a null author", async () => {
+test("author is a LEFT JOIN: a completed canvas whose owner has no profile row is still returned, with a null author", async () => {
   // Deliberately never touches ensureProfile()/backfillProfiles() — this
   // owner_id has no row in profiles at all, which an INNER join would
   // exclude entirely. Losing a painting from the feed is worse than a

@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals, assertRejects, assertThrows } from "./support/assert.ts";
 import {
   assertCanvasId,
   assertSameOrigin,
@@ -19,7 +20,7 @@ function cellsBase64(cells: Array<[number, number]>): string {
 const EVENT_ID = "01K00000000000000000000000";
 const STROKE_ID = "01K00000000000000000000001";
 
-Deno.test("validates a bounded stroke payload", () => {
+test("validates a bounded stroke payload", () => {
   const body = validatePushEvents({
     events: [{
       id: EVENT_ID,
@@ -34,7 +35,7 @@ Deno.test("validates a bounded stroke payload", () => {
   assertEquals(body.events.length, 1);
 });
 
-Deno.test("rejects invalid event combinations and pixel indexes", () => {
+test("rejects invalid event combinations and pixel indexes", () => {
   for (
     const event of [
       {
@@ -70,7 +71,7 @@ Deno.test("rejects invalid event combinations and pixel indexes", () => {
   }
 });
 
-Deno.test("validates completion titles at the server boundary", () => {
+test("validates completion titles at the server boundary", () => {
   assertEquals(validateCompletion({ title: "  Clouds  " }), {
     title: "Clouds",
   });
@@ -80,7 +81,7 @@ Deno.test("validates completion titles at the server boundary", () => {
   );
 });
 
-Deno.test("rejects duplicate event ids in one push", () => {
+test("rejects duplicate event ids in one push", () => {
   const event = {
     id: EVENT_ID,
     kind: "stroke",
@@ -99,7 +100,7 @@ Deno.test("rejects duplicate event ids in one push", () => {
   );
 });
 
-Deno.test("bounds JSON bodies before parsing", async () => {
+test("bounds JSON bodies before parsing", async () => {
   await assertRejects(
     () =>
       readJsonBody(
@@ -124,7 +125,7 @@ Deno.test("bounds JSON bodies before parsing", async () => {
   );
 });
 
-Deno.test("rejects cross-origin mutations", () => {
+test("rejects cross-origin mutations", () => {
   assertThrows(
     () =>
       assertSameOrigin(
@@ -136,7 +137,7 @@ Deno.test("rejects cross-origin mutations", () => {
   );
 });
 
-Deno.test("accepts legacy canvas ids without generating new ones", () => {
+test("accepts legacy canvas ids without generating new ones", () => {
   assertCanvasId("01M0DYMS702WD8ZZ6VSW");
   assertThrows(() => assertCanvasId("not-a-canvas-id"), HttpError);
 });

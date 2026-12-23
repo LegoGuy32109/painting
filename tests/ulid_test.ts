@@ -1,9 +1,10 @@
-import { assertEquals, assertMatch, assertNotEquals } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals, assertMatch, assertNotEquals } from "./support/assert.ts";
 import { localUlid, ulid } from "../src/shared/ulid.js";
 
 const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
-Deno.test("client and server generate standard 26-character ULIDs", () => {
+test("client and server generate standard 26-character ULIDs", () => {
   const clientId = localUlid(1_700_000_000_000);
   const serverId = ulid(1_700_000_000_000);
   assertMatch(clientId, ULID);

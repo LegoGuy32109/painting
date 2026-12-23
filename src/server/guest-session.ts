@@ -46,7 +46,7 @@ export function meetsLegacySecretLength(value: string): boolean {
 }
 
 function legacySecretBytes(name: string): ArrayBuffer | null {
-  const configured = Deno.env.get(name);
+  const configured = Bun.env[name];
   if (!configured) return null;
   if (!meetsLegacySecretLength(configured)) {
     throw new Error(`${name} must contain at least 32 bytes`);

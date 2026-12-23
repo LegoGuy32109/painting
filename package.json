@@ -1,0 +1,47 @@
+{
+  "name": "painting",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "PAINTING_DEV=1 bun --env-file=.env server.ts",
+    "check": "tsc && tsc --project tsconfig.worker.json",
+    "test": "bun --no-env-file test --isolate --path-ignore-patterns='tests/{db,sync-routes,auth-merge,transfer-codes}_test.ts' ./tests",
+    "test:db": "bun --env-file=.env test --isolate --timeout 60000 ./tests/db_test.ts",
+    "test:routes": "bun --env-file=.env test --isolate --timeout 60000 ./tests/sync-routes_test.ts",
+    "test:replay": "bun --no-env-file test ./tests/live-replay_test.js",
+    "test:e2e": "bun run test:e2e:routes && bun run test:e2e:carousel",
+    "test:e2e:routes": "bun --env-file=.env scripts/ephemeral-test-db.ts",
+    "test:e2e:carousel": "bun --env-file=.env scripts/carousel-e2e.ts",
+    "test:e2e:carousel:headed": "bun --env-file=.env scripts/carousel-e2e.ts --headed",
+    "test:e2e:reduced-motion": "bun --env-file=.env scripts/e2e-reduced-motion.ts",
+    "test:e2e:passkey": "bun --env-file=.env scripts/e2e-passkey.ts",
+    "test:e2e:signout": "bun --env-file=.env scripts/e2e-signout-teardown.ts",
+    "test:e2e:transfer": "bun --env-file=.env scripts/e2e-transfer.ts",
+    "test:e2e:merge-dialog": "bun --env-file=.env scripts/e2e-merge-dialog.ts",
+    "test:e2e:sw-update": "bun --env-file=.env scripts/e2e-sw-update.ts",
+    "test:e2e:sw-sse": "bun --env-file=.env scripts/e2e-sw-sse.ts",
+    "test:e2e:pwa-install": "bun --env-file=.env scripts/e2e-pwa-install.ts",
+    "test:e2e:pwa-persist": "bun --env-file=.env scripts/e2e-pwa-persist.ts",
+    "migrate:prod": "bun --env-file=.env scripts/migrate-prod.ts",
+    "bootstrap:dev": "bun --env-file=.env scripts/bootstrap-dev-db.ts",
+    "backup:db": "bun --env-file=.env scripts/backup-environment-db.ts",
+    "clear:db": "bun --env-file=.env scripts/clear-environment-db.ts",
+    "backfill:profiles": "bun --env-file=.env scripts/backfill-profiles.ts",
+    "move:paintings": "bun --env-file=.env scripts/move-paintings.ts",
+    "seed:dev": "bun --no-env-file scripts/seed-dev-canvases.ts",
+    "save": "bun scripts/save.ts",
+    "env:check": "bun --no-env-file scripts/env-check.ts",
+    "env:fill": "bun --no-env-file scripts/env-fill.ts",
+    "vercel:output": "bun --no-env-file scripts/vercel-output.ts"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "13.3.2",
+    "@tursodatabase/serverless": "1.4.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "fake-indexeddb": "6.2.5",
+    "playwright-core": "1.55.0",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,10 +1,10 @@
 // @ts-check
 
-/** @typedef {import("./paint-types.d.ts").BrushBounds} BrushBounds */
-/** @typedef {import("./paint-types.d.ts").BrushSize} BrushSize */
-/** @typedef {import("./paint-types.d.ts").Cell} Cell */
-/** @typedef {import("./paint-types.d.ts").OpacityPercent} OpacityPercent */
-/** @typedef {import("./paint-types.d.ts").PixelChange} PixelChange */
+/** @typedef {import("./paint-types.js").BrushBounds} BrushBounds */
+/** @typedef {import("./paint-types.js").BrushSize} BrushSize */
+/** @typedef {import("./paint-types.js").Cell} Cell */
+/** @typedef {import("./paint-types.js").OpacityPercent} OpacityPercent */
+/** @typedef {import("./paint-types.js").PixelChange} PixelChange */
 
 export const CANVAS_WIDTH = 16;
 export const CANVAS_HEIGHT = 16;

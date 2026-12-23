@@ -23,7 +23,7 @@ export class LiveCanvasSimulator {
   #token: string;
   #count: number;
   #strokeIntervalMs: number;
-  #timer: number | null = null;
+  #timer: ReturnType<typeof setTimeout> | null = null;
   #stopped = true;
   #cursor = 0;
   readonly canvasIds: string[] = [];

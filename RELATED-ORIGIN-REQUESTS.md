@@ -13,7 +13,7 @@ act on; the OS sheet simply reports that no passkey is available.
 This project deploys to several origins:
 
 - production (`WEBAUTHN_RP_ID`, the canonical domain)
-- per-branch Deno Deploy previews (`painting-<hash>.deno.dev` or similar)
+- per-branch Vercel previews (`painting-<hash>.vercel.app` or similar)
 - `localhost` during development (a WebAuthn secure context by spec)
 
 If the RP ID were derived from the request `Host` / `x-forwarded-host`
@@ -23,8 +23,8 @@ would be silently unusable in production.
 
 ## What we do instead, for now
 
-Pin the RP ID and the accepted origins from the environment, per Deno Deploy
-context, via `scripts/set-deploy-env.ts`:
+Pin the RP ID and the accepted origins from the environment, per Vercel
+environment (see `docs/vercel.md`):
 
     WEBAUTHN_RP_ID=joyofpainting.example
     WEBAUTHN_ORIGINS=https://joyofpainting.example
@@ -42,7 +42,7 @@ set of other origins. The RP serves a JSON document at:
 
     https://<rp-id>/.well-known/webauthn
 
-    { "origins": ["https://preview-1.deno.dev", "https://preview-2.deno.dev"] }
+    { "origins": ["https://preview-1.vercel.app", "https://preview-2.vercel.app"] }
 
 Browsers that support it will then honour a `get()` / `create()` for RP ID
 `joyofpainting.example` issued from any listed origin, so previews could
@@ -54,8 +54,8 @@ exercise the real sign-in path against production credentials.
   a wildcard is not permitted, so the file would need regenerating on every
   preview deploy.
 - Browsers cap the number of labels (distinct eTLD+1 entries) they will
-  honour, and `deno.dev` is a single label shared by every preview, which
-  helps but still needs the exact origins enumerated.
+  honour, and `vercel.app` is a public suffix, so every preview counts as a
+  label of its own.
 - Unsupported browsers fall back to the old behaviour, so the env-gate above
   is required regardless. ROR is an addition to it, never a replacement.
 - No production domain is registered yet, so there is nothing to point the

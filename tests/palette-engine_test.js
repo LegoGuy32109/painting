@@ -1,6 +1,7 @@
+import { test } from "bun:test";
 // @ts-check
 
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "./support/assert.ts";
 import {
   addColorToWell,
   clearWell,
@@ -9,7 +10,7 @@ import {
   rgbFromHex,
 } from "../src/shared/palette-engine.js";
 
-Deno.test("custom wells start empty and display the specified empty color", () => {
+test("custom wells start empty and display the specified empty color", () => {
   assertEquals(emptyWell(), {
     totalRed: 0,
     totalGreen: 0,
@@ -20,7 +21,7 @@ Deno.test("custom wells start empty and display the specified empty color", () =
   assertEquals(colorFromWell(emptyWell()), "#ffece5");
 });
 
-Deno.test("mixing stores each source RGB value and its maximum", () => {
+test("mixing stores each source RGB value and its maximum", () => {
   const mixed = addColorToWell(emptyWell(), "#b02e26");
   assertEquals(mixed, {
     totalRed: 176,
@@ -32,7 +33,7 @@ Deno.test("mixing stores each source RGB value and its maximum", () => {
   assertEquals(colorFromWell(mixed), "#b02e26");
 });
 
-Deno.test("mixing uses integer averages and brightness gain", () => {
+test("mixing uses integer averages and brightness gain", () => {
   const redThenBlue = addColorToWell(
     addColorToWell(emptyWell(), "#ff0000"),
     "#0000ff",
@@ -40,13 +41,13 @@ Deno.test("mixing uses integer averages and brightness gain", () => {
   assertEquals(colorFromWell(redThenBlue), "#fe00fe");
 });
 
-Deno.test("invalid source colors leave a well unchanged", () => {
+test("invalid source colors leave a well unchanged", () => {
   const well = emptyWell();
   assertEquals(addColorToWell(well, "rgb(0 0 0)"), well);
   assertEquals(rgbFromHex("#abc"), null);
 });
 
-Deno.test("water clearing resets every custom-well accumulator", () => {
+test("water clearing resets every custom-well accumulator", () => {
   const filled = addColorToWell(emptyWell(), "#3c44aa");
   assertEquals(clearWell(filled), emptyWell());
 });

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 // Verifies public/icons/icon-512-maskable.png keeps its artwork inside
 // Android's circular maskable safe zone — the OS is free to clip anything
 // outside the central 80%-diameter circle (40% radius) when it applies its
@@ -9,18 +10,16 @@
 // scripts/generate-icons.ts — so a regression in the encoder itself, or a
 // hand-edited/replaced icon file, would be caught here too.
 //
-// No browser needed: runs under `deno task test`, which already grants
+// No browser needed: runs under `bun run test`, which already grants
 // --allow-read=public,src/client,src/shared.
 
-import { assert } from "@std/assert";
+import { assert } from "./support/assert.ts";
 import { decodePng } from "./support/png-decode.ts";
 
 const BACKGROUND_CREAM: [number, number, number] = [0xf0, 0xe0, 0xae];
 
-Deno.test("icon-512-maskable.png keeps all artwork inside the 80% safe circle", async () => {
-  const bytes = await Deno.readFile(
-    new URL("../public/icons/icon-512-maskable.png", import.meta.url),
-  );
+test("icon-512-maskable.png keeps all artwork inside the 80% safe circle", async () => {
+  const bytes = await Bun.file(new URL("../public/icons/icon-512-maskable.png", import.meta.url)).bytes();
   const png = await decodePng(bytes);
   assert(png.width === png.height, "maskable icon must be square");
 

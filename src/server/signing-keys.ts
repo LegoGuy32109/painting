@@ -73,7 +73,7 @@ export interface ParsedKeyset {
 export function parsePaintingKeysEnv(raw: string | undefined): ParsedKeyset {
   if (!raw) {
     throw new Error(
-      "PAINTING_KEYS must be set. Run `deno task env:fill` to add a " +
+      "PAINTING_KEYS must be set. Run `bun run env:fill` to add a " +
         "generated value to .env, or see .env.example for the expected " +
         "format.",
     );
@@ -119,7 +119,7 @@ export function parsePaintingKeysEnv(raw: string | undefined): ParsedKeyset {
 
 let rawKeysetCache: ParsedKeyset | null = null;
 function rawKeyset(): ParsedKeyset {
-  return rawKeysetCache ??= parsePaintingKeysEnv(Deno.env.get("PAINTING_KEYS"));
+  return rawKeysetCache ??= parsePaintingKeysEnv(Bun.env.PAINTING_KEYS);
 }
 
 /**

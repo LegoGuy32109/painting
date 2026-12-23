@@ -1,13 +1,14 @@
+import { appendFile, copyFile } from "node:fs/promises";
 /**
- * `deno task env:fill` — appends every MISSING generate/default variable
+ * `bun run env:fill` — appends every MISSING generate/default variable
  * (see scripts/env-manifest.ts) to `.env`, creating it if it doesn't exist.
  *
  * The primary safety property: it NEVER modifies or overwrites a line
- * already present — `.env` holds irreplaceable Turso and Deno Deploy
+ * already present — `.env` holds irreplaceable Turso
  * credentials, so an existing line (whatever its value) is left byte-
  * identical. Running this twice in a row must add nothing the second time.
  *
- * `manual`-tier variables (real external credentials — Turso, Deno Deploy)
+ * `manual`-tier variables (real external credentials — Turso)
  * are never fabricated; they're only listed at the end for a human to fill
  * in. `excluded`-tier variables (PAINTING_DEV) and `none`-fill-strategy
  * variables (the legacy GUEST_SESSION_SECRET* pair) are never written
@@ -23,19 +24,18 @@
  * HARD RULE: this script never prints, logs, or writes a variable's real
  * value anywhere except into `.env`/its backup — never to stdout.
  *
- * Usage: deno run --allow-read=.env,.env.example,.gitignore --allow-write
- *   scripts/env-fill.ts [--dry-run]
+ * Usage: bun run env:fill [--dry-run]
  */
 import { type EnvVarSpec, ENV_MANIFEST, wrapAsComment } from "./env-manifest.ts";
 
-const dryRun = Deno.args.includes("--dry-run");
+const dryRun = Bun.argv.slice(2).includes("--dry-run");
 
 async function readExistingNames(path: string): Promise<Set<string> | null> {
   let text: string;
   try {
-    text = await Deno.readTextFile(path);
+    text = await Bun.file(path).text();
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return null;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
   const names = new Set<string>();
@@ -53,9 +53,9 @@ async function ensureGitignoreCoversBackups(): Promise<void> {
   const pattern = ".env.backup-*";
   let text: string;
   try {
-    text = await Deno.readTextFile(".gitignore");
+    text = await Bun.file(".gitignore").text();
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       text = "";
     } else {
       throw error;
@@ -70,7 +70,7 @@ async function ensureGitignoreCoversBackups(): Promise<void> {
     return;
   }
   const separator = text.length > 0 && !text.endsWith("\n") ? "\n" : "";
-  await Deno.writeTextFile(
+  await Bun.write(
     ".gitignore",
     `${text}${separator}\n# A .env backup written by scripts/env-fill.ts — holds the same real\n# secrets .env does and must never be committable.\n${pattern}\n`,
   );
@@ -84,7 +84,7 @@ async function backupExistingEnv(): Promise<void> {
     console.log(`(dry run) would back up .env to ${backupPath}`);
     return;
   }
-  await Deno.copyFile(".env", backupPath);
+  await copyFile(".env", backupPath);
   console.log(`Backed up existing .env to ${backupPath}`);
 }
 
@@ -145,7 +145,7 @@ async function main(): Promise<void> {
     }
     const separator = envExists ? "\n" : "";
     const block = `${separator}${toAppend.join("\n")}`;
-    await Deno.writeTextFile(".env", block, { append: true, create: true });
+    await appendFile(".env", block);
     console.log(`\nAppended ${toAppend.length} variable(s) to .env.`);
   }
 

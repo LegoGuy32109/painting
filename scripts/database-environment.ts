@@ -5,8 +5,8 @@ export interface DatabaseEnvironment {
 
 /**
  * Preview and Development are separate user-facing deployment targets. They
- * currently both use painting-dev, while the Deno Deploy API presents the
- * dev-branch timeline as Preview.
+ * currently both use painting-dev, while Vercel presents the
+ * dev branch's deployments as Preview.
  */
 export function parseDatabaseEnvironment(
   value: string | undefined,
@@ -33,8 +33,8 @@ interface DatabaseCredentials {
 function explicitCredentials(
   environment: DatabaseEnvironment,
 ): DatabaseCredentials | null {
-  const url = Deno.env.get("TURSO_DB_URL");
-  const token = Deno.env.get("TURSO_DB_TOKEN");
+  const url = Bun.env.TURSO_DB_URL;
+  const token = Bun.env.TURSO_DB_TOKEN;
   if (url && token) {
     if (url.startsWith(`libsql://${environment.database}-`)) {
       return { url, token };
@@ -52,8 +52,8 @@ function explicitCredentials(
 async function adminCredentials(
   environment: DatabaseEnvironment,
 ): Promise<DatabaseCredentials> {
-  const apiKey = Deno.env.get("TURSO_API_KEY");
-  const org = Deno.env.get("TURSO_ORG_SLUG");
+  const apiKey = Bun.env.TURSO_API_KEY;
+  const org = Bun.env.TURSO_ORG_SLUG;
   if (!apiKey || !org) {
     throw new Error(
       "set TURSO_API_KEY and TURSO_ORG_SLUG, or matching TURSO_DB_URL and TURSO_DB_TOKEN",

@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals } from "./support/assert.ts";
 import { consumeGuestMutation } from "../src/server/rate-limit.ts";
 
-Deno.test("guest mutation limiter permits bursts then refills", () => {
+test("guest mutation limiter permits bursts then refills", () => {
   const guest = crypto.randomUUID();
   for (let i = 0; i < 120; i++) {
     assertEquals(consumeGuestMutation(guest, 1, 1_000), true);
@@ -10,7 +11,7 @@ Deno.test("guest mutation limiter permits bursts then refills", () => {
   assertEquals(consumeGuestMutation(guest, 1, 1_100), true);
 });
 
-Deno.test("a denied request spends nothing, so a cheaper one can still pass", () => {
+test("a denied request spends nothing, so a cheaper one can still pass", () => {
   const guest = `denied-costs-nothing-${crypto.randomUUID()}`;
   // Spend down to 3 tokens.
   for (let i = 0; i < 117; i++) {

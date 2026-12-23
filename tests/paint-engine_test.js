@@ -1,6 +1,7 @@
+import { test } from "bun:test";
 // @ts-check
 
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "./support/assert.ts";
 import {
   applyStamp,
   argbToHex,
@@ -21,7 +22,7 @@ function requiredArgb(hex) {
   return color;
 }
 
-Deno.test("new opaque pixels use Minecraft white", () => {
+test("new opaque pixels use Minecraft white", () => {
   const pixels = createPixels(2, 2);
   assertEquals([...pixels], [
     OPAQUE_WHITE,
@@ -31,24 +32,24 @@ Deno.test("new opaque pixels use Minecraft white", () => {
   ]);
 });
 
-Deno.test("brush offsets preserve the specified cell counts", () => {
+test("brush offsets preserve the specified cell counts", () => {
   assertEquals(BRUSH_OFFSETS[1].length, 1);
   assertEquals(BRUSH_OFFSETS[2].length, 4);
   assertEquals(BRUSH_OFFSETS[3].length, 12);
   assertEquals(BRUSH_OFFSETS[4].length, 21);
 });
 
-Deno.test("brushes one and four anchor at the cell under the pointer", () => {
+test("brushes one and four anchor at the cell under the pointer", () => {
   assertEquals(brushAnchor(47.9, 24.1, 24, 1), { x: 1, y: 1 });
   assertEquals(brushAnchor(47.9, 24.1, 24, 4), { x: 1, y: 1 });
 });
 
-Deno.test("brushes two and three resolve halfway anchors right and down", () => {
+test("brushes two and three resolve halfway anchors right and down", () => {
   assertEquals(brushAnchor(12, 36, 24, 2), { x: 1, y: 2 });
   assertEquals(brushAnchor(12, 36, 24, 3), { x: 1, y: 2 });
 });
 
-Deno.test("a stamp clips cells beyond the canvas edge", () => {
+test("a stamp clips cells beyond the canvas edge", () => {
   const pixels = createPixels(3, 3);
   const red = requiredArgb("#b02e26");
   const changes = applyStamp(
@@ -85,7 +86,7 @@ Deno.test("a stamp clips cells beyond the canvas edge", () => {
   ]);
 });
 
-Deno.test("one drag never changes the same cell twice", () => {
+test("one drag never changes the same cell twice", () => {
   const pixels = createPixels(3, 3);
   const seen = new Set();
   const blue = requiredArgb("#3c44aa");
@@ -96,7 +97,7 @@ Deno.test("one drag never changes the same cell twice", () => {
   assertEquals(second.length, 0);
 });
 
-Deno.test("a stamp writes row-major pixel indexes", () => {
+test("a stamp writes row-major pixel indexes", () => {
   const pixels = createPixels(4, 3);
   const green = requiredArgb("#5e7c16");
   applyStamp(pixels, 4, 3, { x: 2, y: 1 }, 1, green, 100, new Set());
@@ -105,7 +106,7 @@ Deno.test("a stamp writes row-major pixel indexes", () => {
   assertEquals(pixels[5], OPAQUE_WHITE);
 });
 
-Deno.test("undo snapshots do not share storage with later pixel writes", () => {
+test("undo snapshots do not share storage with later pixel writes", () => {
   const pixels = createPixels(2, 2);
   const snapshot = copyPixels(pixels);
   pixels[0] = requiredArgb("#1d1d21");
@@ -114,7 +115,7 @@ Deno.test("undo snapshots do not share storage with later pixel writes", () => {
   assertEquals(pixels[0], requiredArgb("#1d1d21"));
 });
 
-Deno.test("opacity blending uses the specified integer brightness gain", () => {
+test("opacity blending uses the specified integer brightness gain", () => {
   const red = requiredArgb("#ff0000");
   const blue = requiredArgb("#0000ff");
 
@@ -124,7 +125,7 @@ Deno.test("opacity blending uses the specified integer brightness gain", () => {
   assertEquals(argbToHex(blendArgb(blue, red, 25)), "#3f00bf");
 });
 
-Deno.test("a partially opaque stamp stores its blended result", () => {
+test("a partially opaque stamp stores its blended result", () => {
   const pixels = new Int32Array([requiredArgb("#0000ff")]);
   const changes = applyStamp(
     pixels,
@@ -141,7 +142,7 @@ Deno.test("a partially opaque stamp stores its blended result", () => {
   assertEquals(argbToHex(pixels[0]), "#fe00fe");
 });
 
-Deno.test("rasterized lines contain every anchor between fast pointer samples", () => {
+test("rasterized lines contain every anchor between fast pointer samples", () => {
   assertEquals(rasterLine({ x: 0, y: 0 }, { x: 4, y: 2 }), [
     { x: 0, y: 0 },
     { x: 1, y: 1 },
@@ -151,7 +152,7 @@ Deno.test("rasterized lines contain every anchor between fast pointer samples", 
   ]);
 });
 
-Deno.test("ARGB conversion keeps stored colors signed and picker RGB opaque", () => {
+test("ARGB conversion keeps stored colors signed and picker RGB opaque", () => {
   const black = requiredArgb("#1d1d21");
   assertEquals(black < 0, true);
   assertEquals(argbToHex(black), "#1d1d21");

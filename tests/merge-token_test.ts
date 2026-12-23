@@ -1,16 +1,14 @@
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals, assertNotEquals } from "./support/assert.ts";
 import { signMergeToken, verifyMergeToken } from "../src/server/merge-token.ts";
 import { base64Url, signPayload } from "../src/server/signing-keys.ts";
 
-Deno.env.set(
-  "PAINTING_KEYS",
-  `kprim:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`,
-);
+Bun.env.PAINTING_KEYS = `kprim:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`;
 
 const GUEST_ID = "01234567-89ab-4cde-89ab-0123456789ab";
 const ACCOUNT_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
-Deno.test("signMergeToken/verifyMergeToken round-trip the bound profile ids", async () => {
+test("signMergeToken/verifyMergeToken round-trip the bound profile ids", async () => {
   const now = Date.now();
   const token = await signMergeToken({
     guestProfileId: GUEST_ID,
@@ -22,7 +20,7 @@ Deno.test("signMergeToken/verifyMergeToken round-trip the bound profile ids", as
   assertEquals(payload?.accountProfileId, ACCOUNT_ID);
 });
 
-Deno.test("verifyMergeToken rejects a token past its expiry", async () => {
+test("verifyMergeToken rejects a token past its expiry", async () => {
   const now = Date.now();
   const token = await signMergeToken({
     guestProfileId: GUEST_ID,
@@ -35,7 +33,7 @@ Deno.test("verifyMergeToken rejects a token past its expiry", async () => {
   assertEquals(payload, null);
 });
 
-Deno.test("verifyMergeToken accepts a token right up to (not past) its expiry", async () => {
+test("verifyMergeToken accepts a token right up to (not past) its expiry", async () => {
   const now = Date.now();
   const token = await signMergeToken({
     guestProfileId: GUEST_ID,
@@ -47,7 +45,7 @@ Deno.test("verifyMergeToken accepts a token right up to (not past) its expiry", 
   assertEquals(payload?.guestProfileId, GUEST_ID);
 });
 
-Deno.test("a merge token cannot be verified under any other signing purpose (HKDF domain separation)", async () => {
+test("a merge token cannot be verified under any other signing purpose (HKDF domain separation)", async () => {
   const now = Date.now();
   const token = await signMergeToken({
     guestProfileId: GUEST_ID,
@@ -66,7 +64,7 @@ Deno.test("a merge token cannot be verified under any other signing purpose (HKD
   assertEquals(payload, null);
 });
 
-Deno.test("verifyMergeToken rejects a tampered signature", async () => {
+test("verifyMergeToken rejects a tampered signature", async () => {
   const now = Date.now();
   const token = await signMergeToken({
     guestProfileId: GUEST_ID,
@@ -78,7 +76,7 @@ Deno.test("verifyMergeToken rejects a tampered signature", async () => {
   assertEquals(payload, null);
 });
 
-Deno.test("verifyMergeToken rejects malformed tokens (wrong shape, unknown version, unknown kid)", async () => {
+test("verifyMergeToken rejects malformed tokens (wrong shape, unknown version, unknown kid)", async () => {
   const now = Date.now();
   assertEquals(await verifyMergeToken("not.enough.parts", now), null);
   assertEquals(
@@ -97,7 +95,7 @@ Deno.test("verifyMergeToken rejects malformed tokens (wrong shape, unknown versi
   );
 });
 
-Deno.test("verifyMergeToken rejects tampering with the bound profile ids (swapped guest/account)", async () => {
+test("verifyMergeToken rejects tampering with the bound profile ids (swapped guest/account)", async () => {
   const now = Date.now();
   const token = await signMergeToken({
     guestProfileId: GUEST_ID,

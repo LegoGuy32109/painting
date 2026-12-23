@@ -1,42 +1,33 @@
 /**
- * Formats, checks, commits, and pushes the current branch.
+ * Formats the changed files, checks, commits, and pushes the current branch.
  *
- * Usage: deno task save "feat: describe the change"
+ * Usage: bun run save "feat: describe the change"
  */
 
-const message = Deno.args.join(" ").trim();
+const message = Bun.argv.slice(2).join(" ").trim();
 if (!message) {
-  throw new Error('usage: deno task save "commit message"');
+  throw new Error('usage: bun run save "commit message"');
 }
 
-async function run(command: string, args: string[]): Promise<void> {
-  const result = await new Deno.Command(command, {
-    args,
-    stdout: "inherit",
-    stderr: "inherit",
-  }).output();
-  if (!result.success) throw new Error(`${command} ${args.join(" ")} failed`);
+async function run(...command: string[]): Promise<void> {
+  const child = Bun.spawn(command, { stdout: "inherit", stderr: "inherit" });
+  if (await child.exited !== 0) throw new Error(`${command.join(" ")} failed`);
 }
 
-async function output(command: string, args: string[]): Promise<string> {
-  const result = await new Deno.Command(command, { args }).output();
-  if (!result.success) throw new Error(`${command} ${args.join(" ")} failed`);
-  return new TextDecoder().decode(result.stdout).trim();
-}
-
-const branch = await output("git", ["branch", "--show-current"]);
+const branch = (await Bun.$`git branch --show-current`.text()).trim();
 if (!branch) throw new Error("cannot save from a detached HEAD");
 if (branch === "master") console.warn("WARNING: saving directly to master");
 
-await run(Deno.execPath(), ["fmt"]);
-await run(Deno.execPath(), ["task", "check"]);
-await run("git", ["add", "-A"]);
+await run("git", "add", "-A");
+const changed = (await Bun.$`git diff --cached --name-only --diff-filter=d`.text())
+  .split("\n").filter((path) => /\.(ts|js|css)$/.test(path));
+if (changed.length > 0) await run(process.execPath, "fmt", ...changed);
+await run(process.execPath, "run", "check");
+await run("git", "add", "-A");
 
-const staged = await new Deno.Command("git", {
-  args: ["diff", "--cached", "--quiet"],
-}).output();
-if (staged.code === 0) throw new Error("nothing to commit");
-if (staged.code !== 1) throw new Error("could not inspect staged changes");
+const staged = await Bun.$`git diff --cached --quiet`.nothrow();
+if (staged.exitCode === 0) throw new Error("nothing to commit");
+if (staged.exitCode !== 1) throw new Error("could not inspect staged changes");
 
-await run("git", ["commit", "-m", message]);
-await run("git", ["push", "origin", branch]);
+await run("git", "commit", "-m", message);
+await run("git", "push", "origin", branch);

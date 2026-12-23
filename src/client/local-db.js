@@ -1,9 +1,9 @@
 // @ts-check
 
-/** @typedef {import("../shared/paint-types.d.ts").CanvasSnapshotRecord} CanvasSnapshotRecord */
-/** @typedef {import("../shared/paint-types.d.ts").LocalEventRecord} LocalEventRecord */
-/** @typedef {import("../shared/paint-types.d.ts").CanvasLocalRecord} CanvasLocalRecord */
-/** @typedef {import("../shared/paint-types.d.ts").CanvasHistoryRecord} CanvasHistoryRecord */
+/** @typedef {import("../shared/paint-types.js").CanvasSnapshotRecord} CanvasSnapshotRecord */
+/** @typedef {import("../shared/paint-types.js").LocalEventRecord} LocalEventRecord */
+/** @typedef {import("../shared/paint-types.js").CanvasLocalRecord} CanvasLocalRecord */
+/** @typedef {import("../shared/paint-types.js").CanvasHistoryRecord} CanvasHistoryRecord */
 
 const DB_NAME = "painting-local";
 const DB_VERSION = 3;

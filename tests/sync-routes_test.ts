@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 // Smoke tests for the sync-handshake HTTP routes, against a live database
 // (TURSO_DB_URL/TURSO_DB_TOKEN — painting-local by default). Isolated from
 // tests/main_test.ts (which requires no net/env perms) the same way
@@ -9,7 +10,7 @@ import {
   assertMatch,
   assertNotEquals,
   assertStringIncludes,
-} from "@std/assert";
+} from "./support/assert.ts";
 import { handler } from "../src/server/main.ts";
 import { createDb } from "../src/server/db.ts";
 import { ulid } from "../src/shared/ulid.js";
@@ -20,23 +21,17 @@ import {
 } from "../src/server/guest-session.ts";
 import { base64Url } from "../src/server/signing-keys.ts";
 
-if (!Deno.env.get("GUEST_SESSION_SECRET")) {
-  Deno.env.set(
-    "GUEST_SESSION_SECRET",
-    "test-only-guest-session-secret-32-bytes",
-  );
+if (!Bun.env.GUEST_SESSION_SECRET) {
+  Bun.env.GUEST_SESSION_SECRET = "test-only-guest-session-secret-32-bytes";
 }
-if (!Deno.env.get("PAINTING_KEYS")) {
-  Deno.env.set(
-    "PAINTING_KEYS",
-    `routes:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`,
-  );
+if (!Bun.env.PAINTING_KEYS) {
+  Bun.env.PAINTING_KEYS = `routes:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`;
 }
 
 // Exercises the /dev/api/active and /dev/api/completed diagnostic routes
 // directly, which are gated behind PAINTING_E2E outside of e2e runs.
-if (!Deno.env.get("PAINTING_E2E")) {
-  Deno.env.set("PAINTING_E2E", "1");
+if (!Bun.env.PAINTING_E2E) {
+  Bun.env.PAINTING_E2E = "1";
 }
 
 function cellsBase64(cells: Array<[number, number]>): string {
@@ -112,7 +107,7 @@ function get(path: string, session = SESSION_A) {
   );
 }
 
-Deno.test("guest draft and completed collection lifecycle is owner scoped", async () => {
+test("guest draft and completed collection lifecycle is owner scoped", async () => {
   const preferredId = ulid();
   const ignoredSecondId = ulid();
   try {
@@ -177,7 +172,7 @@ Deno.test("guest draft and completed collection lifecycle is owner scoped", asyn
   }
 });
 
-Deno.test("push lazily creates the canvas row and appends events", async () => {
+test("push lazily creates the canvas row and appends events", async () => {
   const canvasId = ulid();
   try {
     const strokeId = ulid();
@@ -215,7 +210,7 @@ Deno.test("push lazily creates the canvas row and appends events", async () => {
   }
 });
 
-Deno.test("a retried push with the same event id is a no-op (idempotent)", async () => {
+test("a retried push with the same event id is a no-op (idempotent)", async () => {
   const canvasId = ulid();
   try {
     const event = {
@@ -243,7 +238,7 @@ Deno.test("a retried push with the same event id is a no-op (idempotent)", async
   }
 });
 
-Deno.test("a heartbeat-only push (empty events) updates client_reported_active without inserting", async () => {
+test("a heartbeat-only push (empty events) updates client_reported_active without inserting", async () => {
   const canvasId = ulid();
   try {
     const strokeId = ulid();
@@ -275,7 +270,7 @@ Deno.test("a heartbeat-only push (empty events) updates client_reported_active w
   }
 });
 
-Deno.test("sign atomically sets completion and rejects later strokes", async () => {
+test("sign atomically sets completion and rejects later strokes", async () => {
   const canvasId = ulid();
   try {
     const strokeId = ulid();
@@ -327,7 +322,7 @@ Deno.test("sign atomically sets completion and rejects later strokes", async () 
   }
 });
 
-Deno.test("author is server-derived from the signer's own profile; a client-supplied author field is ignored, not honoured", async () => {
+test("author is server-derived from the signer's own profile; a client-supplied author field is ignored, not honoured", async () => {
   const canvasId = ulid();
   try {
     await put("/api/me/draft", { id: canvasId });
@@ -366,7 +361,7 @@ Deno.test("author is server-derived from the signer's own profile; a client-supp
   }
 });
 
-Deno.test("GET /canvases/:id/jpaint 404s for a draft and exports the full event log for a signed painting", async () => {
+test("GET /canvases/:id/jpaint 404s for a draft and exports the full event log for a signed painting", async () => {
   const canvasId = ulid();
   try {
     await put("/api/me/draft", { id: canvasId });
@@ -432,7 +427,7 @@ Deno.test("GET /canvases/:id/jpaint 404s for a draft and exports the full event 
   }
 });
 
-Deno.test("after a rename, the renamer's signed painting reports the new handle in /api/me/canvases; another profile's painting is unaffected", async () => {
+test("after a rename, the renamer's signed painting reports the new handle in /api/me/canvases; another profile's painting is unaffected", async () => {
   const canvasId = ulid();
   const otherSession = (await guestSession(
     new Request("http://localhost/"),
@@ -521,7 +516,7 @@ Deno.test("after a rename, the renamer's signed painting reports the new handle 
   }
 });
 
-Deno.test("an undo event carries revertsId pointing at the reverted stroke's id, and doesn't delete it", async () => {
+test("an undo event carries revertsId pointing at the reverted stroke's id, and doesn't delete it", async () => {
   const canvasId = ulid();
   try {
     const strokeId = ulid();
@@ -571,7 +566,7 @@ Deno.test("an undo event carries revertsId pointing at the reverted stroke's id,
   }
 });
 
-Deno.test("a push from a different owner than the canvas's creator is rejected", async () => {
+test("a push from a different owner than the canvas's creator is rejected", async () => {
   const canvasId = ulid();
   try {
     const firstStrokeId = ulid();
@@ -629,7 +624,7 @@ Deno.test("a push from a different owner than the canvas's creator is rejected",
   }
 });
 
-Deno.test("stroke cells round-trip through base64 over the wire", async () => {
+test("stroke cells round-trip through base64 over the wire", async () => {
   const canvasId = ulid();
   try {
     // index 5, ARGB color -1 (0xFFFFFFFF as int32), encoded as the client
@@ -656,7 +651,7 @@ Deno.test("stroke cells round-trip through base64 over the wire", async () => {
   }
 });
 
-Deno.test("dev API responses embed composed pixels reflecting cells and a stroke_id-scoped undo", async () => {
+test("dev API responses embed composed pixels reflecting cells and a stroke_id-scoped undo", async () => {
   const canvasId = ulid();
   try {
     const strokeA = ulid();
@@ -720,7 +715,7 @@ Deno.test("dev API responses embed composed pixels reflecting cells and a stroke
   }
 });
 
-Deno.test("the SSE stream sends real diffs for strokes, and a full resync only for undo", async () => {
+test("the SSE stream sends real diffs for strokes, and a full resync only for undo", async () => {
   const canvasId = ulid();
   try {
     await post(`/canvases/${canvasId}/events`, {
@@ -757,7 +752,8 @@ Deno.test("the SSE stream sends real diffs for strokes, and a full resync only f
       const separatorIndex = buffer.indexOf("\n\n");
       const frame = buffer.slice(0, separatorIndex);
       buffer = buffer.slice(separatorIndex + 2);
-      if (frame.startsWith(": ")) return await nextMessage(); // keep-alive comment
+      // Keep-alive comments and the reconnect delay carry no data.
+      if (!frame.startsWith("data: ")) return await nextMessage();
       return JSON.parse(frame.replace(/^data: /, ""));
     }
 
@@ -841,7 +837,7 @@ async function dropProfile(id: string) {
   await db.execute({ sql: "DELETE FROM profiles WHERE id = ?", args: [id] });
 }
 
-Deno.test("a mutation lazily creates exactly one profiles row, and a repeat mutation does not duplicate it", async () => {
+test("a mutation lazily creates exactly one profiles row, and a repeat mutation does not duplicate it", async () => {
   const session = (await guestSession(
     new Request("http://localhost/"),
     true,
@@ -875,7 +871,7 @@ Deno.test("a mutation lazily creates exactly one profiles row, and a repeat muta
   }
 });
 
-Deno.test("GET /api/me reflects a plain guest, then an upgraded account, and never leaks the profile id or credential internals", async () => {
+test("GET /api/me reflects a plain guest, then an upgraded account, and never leaks the profile id or credential internals", async () => {
   const session = (await guestSession(
     new Request("http://localhost/"),
     true,
@@ -950,7 +946,7 @@ Deno.test("GET /api/me reflects a plain guest, then an upgraded account, and nev
   }
 });
 
-Deno.test("PUT /api/me/handle renames and rejects a duplicate with 409", async () => {
+test("PUT /api/me/handle renames and rejects a duplicate with 409", async () => {
   const sessionA = (await guestSession(
     new Request("http://localhost/"),
     true,
@@ -1005,7 +1001,7 @@ Deno.test("PUT /api/me/handle renames and rejects a duplicate with 409", async (
   }
 });
 
-Deno.test("DELETE /api/auth/credentials/:id refuses to remove the last passkey", async () => {
+test("DELETE /api/auth/credentials/:id refuses to remove the last passkey", async () => {
   const session = (await guestSession(
     new Request("http://localhost/"),
     true,
@@ -1071,7 +1067,7 @@ Deno.test("DELETE /api/auth/credentials/:id refuses to remove the last passkey",
   }
 });
 
-Deno.test("register/options and register/verify 501 when WEBAUTHN_RP_ID/ORIGINS aren't configured; credential deletion is never gated", async () => {
+test("register/options and register/verify 501 when WEBAUTHN_RP_ID/ORIGINS aren't configured; credential deletion is never gated", async () => {
   // This test file never sets WEBAUTHN_RP_ID/WEBAUTHN_ORIGINS, so the two
   // routes that actually perform a WebAuthn ceremony must 501 — guest
   // flows (everything tested above) must keep working regardless, which
@@ -1107,7 +1103,7 @@ Deno.test("register/options and register/verify 501 when WEBAUTHN_RP_ID/ORIGINS 
   }
 });
 
-Deno.test("POST /api/auth/logout/all revokes every outstanding session for the profile", async () => {
+test("POST /api/auth/logout/all revokes every outstanding session for the profile", async () => {
   const session = (await guestSession(
     new Request("http://localhost/"),
     true,
@@ -1173,7 +1169,7 @@ Deno.test("POST /api/auth/logout/all revokes every outstanding session for the p
   assertNotEquals(String(stillOld.rows[0].handle), afterHandle);
 });
 
-Deno.test("POST /api/auth/logout/all requires a session and rejects cross-origin", async () => {
+test("POST /api/auth/logout/all requires a session and rejects cross-origin", async () => {
   assertEquals(
     (await handler(
       new Request("http://localhost/api/auth/logout/all", { method: "POST" }),
@@ -1195,7 +1191,7 @@ Deno.test("POST /api/auth/logout/all requires a session and rejects cross-origin
   );
 });
 
-Deno.test("POST /api/auth/logout/all works for a guest that has never mutated anything", async () => {
+test("POST /api/auth/logout/all works for a guest that has never mutated anything", async () => {
   const session = (await guestSession(
     new Request("http://localhost/"),
     true,

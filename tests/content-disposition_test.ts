@@ -1,4 +1,5 @@
-import { assertEquals, assertMatch, assertStringIncludes } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals, assertMatch, assertStringIncludes } from "./support/assert.ts";
 import {
   attachmentDisposition,
   encodeExtValue,
@@ -7,7 +8,7 @@ import {
 
 const ID = "01M10CHRRCMS63DAQ85KX0QXMV";
 
-Deno.test("an ordinary title becomes the filename", () => {
+test("an ordinary title becomes the filename", () => {
   const header = attachmentDisposition("Blue Armadillo", ID, ".jpaint");
   assertStringIncludes(header, `filename="Blue Armadillo.jpaint"`);
   assertStringIncludes(header, `filename*=UTF-8''Blue%20Armadillo.jpaint`);
@@ -16,7 +17,7 @@ Deno.test("an ordinary title becomes the filename", () => {
 // validateCompletion() enforces only "trimmed string, 1-16 code points" —
 // there is no charset restriction, so every one of these is a title a user
 // can genuinely sign a painting with.
-Deno.test("path separators cannot escape into the filename", () => {
+test("path separators cannot escape into the filename", () => {
   for (const title of ["../../etc/passwd", "a/b", "a\\b", "..", "."]) {
     const stem = sanitizeFilenameStem(title);
     if (stem !== null) {
@@ -30,7 +31,7 @@ Deno.test("path separators cannot escape into the filename", () => {
   assertStringIncludes(header, `filename="${ID}.jpaint"`);
 });
 
-Deno.test("Windows-illegal characters and control characters are replaced", () => {
+test("Windows-illegal characters and control characters are replaced", () => {
   const stem = sanitizeFilenameStem('a:b*c?d"e<f>g|h');
   assertEquals(stem, "a-b-c-d-e-f-g-h");
   assertEquals(sanitizeFilenameStem("line\nbreak"), "line break");
@@ -38,7 +39,7 @@ Deno.test("Windows-illegal characters and control characters are replaced", () =
   assertEquals(sanitizeFilenameStem("null\u0000byte"), "null byte");
 });
 
-Deno.test("Windows reserved device names fall back to the id", () => {
+test("Windows reserved device names fall back to the id", () => {
   for (const reserved of ["NUL", "nul", "CON", "com1", "LPT9", "AuX"]) {
     assertEquals(sanitizeFilenameStem(reserved), null, reserved);
     assertStringIncludes(
@@ -50,7 +51,7 @@ Deno.test("Windows reserved device names fall back to the id", () => {
   assertEquals(sanitizeFilenameStem("console"), "console");
 });
 
-Deno.test("a non-ASCII title keeps its characters in filename* and falls back in filename", () => {
+test("a non-ASCII title keeps its characters in filename* and falls back in filename", () => {
   const header = attachmentDisposition("🎨 Sunset", ID, ".jpaint");
   // The ASCII fallback drops the emoji but keeps the usable remainder.
   assertStringIncludes(header, `filename="Sunset.jpaint"`);
@@ -66,7 +67,7 @@ Deno.test("a non-ASCII title keeps its characters in filename* and falls back in
   );
 });
 
-Deno.test("a quote in a title cannot break out of the quoted filename", () => {
+test("a quote in a title cannot break out of the quoted filename", () => {
   const header = attachmentDisposition('say "hi"', ID, ".jpaint");
   const quoted = header.match(/filename="([^"]*)"/);
   // The substituted trailing hyphen is stripped from the edge, the same
@@ -76,7 +77,7 @@ Deno.test("a quote in a title cannot break out of the quoted filename", () => {
   assertEquals(header.split('"').length - 1, 2);
 });
 
-Deno.test("a semicolon in a title cannot inject a header parameter", () => {
+test("a semicolon in a title cannot inject a header parameter", () => {
   const header = attachmentDisposition("a;b=c", ID, ".jpaint");
   assertStringIncludes(header, `filename="a;b=c.jpaint"`);
   // The ext-value must not carry a raw semicolon or equals sign.
@@ -85,13 +86,13 @@ Deno.test("a semicolon in a title cannot inject a header parameter", () => {
   assertEquals(extValue.includes("="), false);
 });
 
-Deno.test("an untitled painting uses the id for both parameters", () => {
+test("an untitled painting uses the id for both parameters", () => {
   const header = attachmentDisposition(null, ID, ".jpaint");
   assertStringIncludes(header, `filename="${ID}.jpaint"`);
   assertStringIncludes(header, `filename*=UTF-8''${ID}.jpaint`);
 });
 
-Deno.test("encodeExtValue leaves attr-chars alone and encodes the rest", () => {
+test("encodeExtValue leaves attr-chars alone and encodes the rest", () => {
   // RFC 5987's attr-char set includes "~", "!", "#", "$", "&", "+", "-",
   // ".", "^", "_", "`" and "|", so none of those need encoding.
   assertEquals(encodeExtValue("abcXYZ012-._~"), "abcXYZ012-._~");

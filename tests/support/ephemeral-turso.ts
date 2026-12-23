@@ -54,7 +54,7 @@ export async function createEphemeralDatabase(
 }
 
 function requireEnv(name: string): string {
-  const value = Deno.env.get(name);
+  const value = Bun.env[name];
   if (!value) throw new Error(`${name} must be set`);
   return value;
 }

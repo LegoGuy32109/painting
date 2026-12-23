@@ -1,12 +1,12 @@
 // @ts-check
 
-/** @typedef {import("../shared/paint-types.d.ts").PaintProgressDetail} PaintProgressDetail */
-/** @typedef {import("../shared/paint-types.d.ts").StrokeCommittedDetail} StrokeCommittedDetail */
-/** @typedef {import("../shared/paint-types.d.ts").UndoCommittedDetail} UndoCommittedDetail */
-/** @typedef {import("../shared/paint-types.d.ts").LocalEventRecord} LocalEventRecord */
-/** @typedef {import("../shared/paint-types.d.ts").PushEventsResponse} PushEventsResponse */
-/** @typedef {import("../shared/paint-types.d.ts").EnsureDraftResponse} EnsureDraftResponse */
-/** @typedef {import("../shared/paint-types.d.ts").SyncStatus} SyncStatus */
+/** @typedef {import("../shared/paint-types.js").PaintProgressDetail} PaintProgressDetail */
+/** @typedef {import("../shared/paint-types.js").StrokeCommittedDetail} StrokeCommittedDetail */
+/** @typedef {import("../shared/paint-types.js").UndoCommittedDetail} UndoCommittedDetail */
+/** @typedef {import("../shared/paint-types.js").LocalEventRecord} LocalEventRecord */
+/** @typedef {import("../shared/paint-types.js").PushEventsResponse} PushEventsResponse */
+/** @typedef {import("../shared/paint-types.js").EnsureDraftResponse} EnsureDraftResponse */
+/** @typedef {import("../shared/paint-types.js").SyncStatus} SyncStatus */
 
 import {
   appendLocalEvent,
@@ -176,7 +176,7 @@ export function initSync(canvasElement, onStatus = () => {}) {
   /** @type {LocalEventRecord[]} */
   let memoryEvents = [];
   let memoryKey = -1;
-  /** @type {{ localId: string, serverDraft: import("../shared/paint-types.d.ts").PublicCanvas } | null} */
+  /** @type {{ localId: string, serverDraft: import("../shared/paint-types.js").PublicCanvas } | null} */
   let draftConflict = null;
 
   const ready = (async () => {

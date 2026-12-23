@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // End-to-end coverage for the service worker's "new version ready" update
 // flow (src/client/pwa.js's watchForUpdate()/showUpdateBanner(), and
 // src/client/sw.js's deliberate lack of skipWaiting() on install).
@@ -48,31 +49,30 @@ async function waitForServer(): Promise<void> {
 
 console.log("Creating ephemeral Turso database for the sw-update e2e run...");
 const ephemeral = await createEphemeralDatabase("sw-update");
-let server: Deno.ChildProcess | null = null;
+let server: Bun.Subprocess | null = null;
 let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null;
-const originalSwSource = await Deno.readTextFile(swPath);
+const originalSwSource = await Bun.file(swPath).text();
 let swModified = false;
 
 try {
-  Deno.env.set("TURSO_DB_URL", ephemeral.url);
-  Deno.env.set("TURSO_DB_TOKEN", ephemeral.token);
+  Bun.env.TURSO_DB_URL = ephemeral.url;
+  Bun.env.TURSO_DB_TOKEN = ephemeral.token;
   const db = createDb();
   await migrateDatabase(db);
 
-  server = new Deno.Command(Deno.execPath(), {
-    args: ["run", "-A", "src/server/main.ts"],
-    cwd: new URL("..", import.meta.url),
+  server = Bun.spawn([process.execPath, "--no-env-file", "server.ts"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: {
-      ...Deno.env.toObject(),
+      ...Bun.env,
       PORT: String(port),
       TURSO_DB_URL: ephemeral.url,
       TURSO_DB_TOKEN: ephemeral.token,
       GUEST_SESSION_SECRET: "sw-update-e2e-guest-session-secret-32-bytes",
       PAINTING_KEYS: `e2e:${randomKey()}`,
     },
-    stdout: "null",
+    stdout: "ignore",
     stderr: "inherit",
-  }).spawn();
+  });
   await waitForServer();
 
   browser = await chromium.launch({
@@ -100,7 +100,7 @@ try {
   }
 
   // --- Make the worker file genuinely different -----------------------
-  await Deno.writeTextFile(
+  await Bun.write(
     swPath,
     `${originalSwSource}\n// e2e-sw-update.ts test marker: ${crypto.randomUUID()}\n`,
   );
@@ -175,22 +175,18 @@ try {
 } finally {
   await browser?.close();
   server?.kill();
-  await server?.status;
+  await server?.exited;
   console.log("Deleting ephemeral database...");
   await ephemeral.remove();
 
   if (swModified) {
-    await Deno.writeTextFile(swPath, originalSwSource);
+    await Bun.write(swPath, originalSwSource);
     console.log("Restored src/client/sw.js to its original contents.");
   }
-  const statusCheck = new Deno.Command("git", {
-    args: ["status", "--porcelain", "--", "src/client/sw.js"],
-    cwd: new URL("..", import.meta.url),
-    stdout: "piped",
-    stderr: "inherit",
-  });
-  const { stdout } = await statusCheck.output();
-  const statusOutput = new TextDecoder().decode(stdout).trim();
+  const repo = fileURLToPath(new URL("..", import.meta.url));
+  const statusOutput =
+    (await Bun.$`git status --porcelain -- src/client/sw.js`.cwd(repo).text())
+      .trim();
   if (statusOutput.length > 0) {
     throw new Error(
       `src/client/sw.js was NOT cleanly restored — git status shows:\n${statusOutput}`,

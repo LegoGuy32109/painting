@@ -1,24 +1,24 @@
 // The declarative source of truth for every variable `.env` can hold —
-// shared by `deno task env:check` (scripts/env-check.ts) and
-// `deno task env:fill` (scripts/env-fill.ts) so the two tasks can never
+// shared by `bun run env:check` (scripts/env-check.ts) and
+// `bun run env:fill` (scripts/env-fill.ts) so the two tasks can never
 // describe a variable differently from one another. `.env.example` is the
 // human-facing documentation of the same variables; tests/env-manifest_test.ts
 // asserts this table and that file can never drift apart (same technique as
 // tests/asset-manifest_test.ts: an independent scan compared against this
 // module's own list).
 //
-// A developer hit `Error: PAINTING_KEYS must be set` from `deno task dev`
+// A developer hit `Error: PAINTING_KEYS must be set` from `bun run dev`
 // after that variable was documented in `.env.example` but never added to
 // their real `.env`. Every `scripts/e2e-*.ts` harness injects its own
 // `PAINTING_KEYS` (and friends) into the server subprocess it spawns, so the
 // automated test suites stayed green the whole time and never touched the
-// real `.env` — `deno task dev` was the first thing to actually read it. Both
+// real `.env` — `bun run dev` was the first thing to actually read it. Both
 // tasks here exist to make that class of drift loud instead of silent.
 //
 // HARD RULE: nothing in this module, env-check.ts, or env-fill.ts may ever
 // print, log, or return a variable's real *value* — only names, tiers, and
 // presence/shape verdicts. `.env` holds real Turso database tokens, a Turso
-// org management key, and a Deno Deploy personal access token.
+// org management key.
 
 /**
  * - `boot`: the server refuses to start without it (signing-keys.ts's
@@ -100,7 +100,7 @@ export const ENV_MANIFEST: EnvVarSpec[] = [
     fillStrategy: "default",
     description:
       "Comma-separated allowlist of origins passkey ceremonies are " +
-      "permitted from. Must match the port deno task dev actually listens " +
+      "permitted from. Must match the port bun run dev actually listens " +
       "on (PORT, default 8000 — see src/server/main.ts).",
     defaultValue: "http://localhost:8000",
   },
@@ -142,15 +142,6 @@ export const ENV_MANIFEST: EnvVarSpec[] = [
     doc: "docs/turso-databases.md",
   },
   {
-    name: "DENO_DEPLOY_TOKEN",
-    tier: "tooling",
-    fillStrategy: "manual",
-    description:
-      "A Deno Deploy personal access token, needed only to run " +
-      "scripts/set-deploy-env.ts. Only scripts/ read it.",
-    doc: "docs/deno-deploy-env-vars.md",
-  },
-  {
     name: "GUEST_SESSION_SECRET",
     tier: "optional",
     fillStrategy: "none",
@@ -173,7 +164,7 @@ export const ENV_MANIFEST: EnvVarSpec[] = [
     tier: "excluded",
     fillStrategy: "none",
     description:
-      "NEVER put this in .env. deno.json's dev task sets it inline on " +
+      "NEVER put this in .env. package.json's dev script sets it inline on " +
       "purpose: --env-file loads .env into every task that uses it, " +
       "including the e2e suites, so a PAINTING_DEV in .env would leak dev " +
       "mode's identity asset manifest into those runs and fail the " +

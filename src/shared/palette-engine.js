@@ -1,6 +1,6 @@
 // @ts-check
 
-/** @typedef {import("./paint-types.d.ts").PaletteWell} PaletteWell */
+/** @typedef {import("./paint-types.js").PaletteWell} PaletteWell */
 
 export const EMPTY_WELL_COLOR = "#ffece5";
 

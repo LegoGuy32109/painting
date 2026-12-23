@@ -1,5 +1,5 @@
 // @tursodatabase/serverless: pure fetch()-based, zero native dependencies —
-// a better fit for Deno than @libsql/client (which pulls in platform-specific
+// a better fit for a serverless function than @libsql/client (which pulls in platform-specific
 // native binaries and Node-only deps we never use, since we always talk to
 // Turso over plain HTTPS). Its /compat subpath exposes the same createClient
 // API @libsql/client does, so nothing else in this file needs to change.
@@ -83,8 +83,8 @@ function isConflictMessage(message: string): boolean {
 }
 
 export function createDb(): Client {
-  const url = Deno.env.get("TURSO_DB_URL");
-  const authToken = Deno.env.get("TURSO_DB_TOKEN");
+  const url = Bun.env.TURSO_DB_URL;
+  const authToken = Bun.env.TURSO_DB_TOKEN;
   if (!url || !authToken) {
     throw new Error("TURSO_DB_URL and TURSO_DB_TOKEN must be set");
   }
@@ -346,7 +346,6 @@ export async function deleteCredential(
   return "deleted";
 }
 
-// deno-lint-ignore no-explicit-any
 function rowToCredential(row: any): CredentialRecord {
   return {
     credentialId: String(row.credential_id),
@@ -671,7 +670,6 @@ export async function consumeChallenge(
   return res.rowsAffected === 1;
 }
 
-// deno-lint-ignore no-explicit-any
 function rowToProfile(row: any): ProfileRecord {
   return {
     id: String(row.id),
@@ -1120,7 +1118,6 @@ export async function pullEventsSince(
   return { events, headSequence: head };
 }
 
-// deno-lint-ignore no-explicit-any
 function rowToSummary(row: any): CanvasSummary {
   return {
     id: row.id,
@@ -1136,7 +1133,6 @@ function rowToSummary(row: any): CanvasSummary {
   };
 }
 
-// deno-lint-ignore no-explicit-any
 function rowToRecord(row: any): CanvasRecord {
   return {
     ...rowToSummary(row),
@@ -1146,7 +1142,6 @@ function rowToRecord(row: any): CanvasRecord {
   };
 }
 
-// deno-lint-ignore no-explicit-any
 function rowToEvent(row: any): CanvasEventRow {
   return {
     sequence: Number(row.sequence),

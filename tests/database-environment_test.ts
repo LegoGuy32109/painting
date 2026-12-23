@@ -1,7 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals } from "./support/assert.ts";
 import { parseDatabaseEnvironment } from "../scripts/database-environment.ts";
 
-Deno.test("database environment names select their intended database", () => {
+test("database environment names select their intended database", () => {
   assertEquals(parseDatabaseEnvironment("Prod"), {
     label: "Production",
     database: "painting-prod",

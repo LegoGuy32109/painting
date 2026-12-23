@@ -3,11 +3,11 @@
 //
 // The PWA shell's service worker. Registered at root scope ("/") by
 // src/client/pwa.js. Type-checked separately from the rest of the codebase
-// — see deno.worker.json and the "check:sw" step in deno.json's "check"
-// task — because this file needs the webworker lib (self, caches, clients,
+// — see tsconfig.worker.json and the "check" script in
+// package.json — because this file needs the webworker lib (self, caches, clients,
 // FetchEvent, ...) and the project's default lib set is dom-based; the two
 // libs declare incompatible globals (both define `self`) and can't be
-// combined in one `deno check` run.
+// combined in one `tsc` run.
 //
 // Request classification is a pure function in ./sw-routing.js so it can
 // be unit-tested under the normal dom lib without touching any of that.
@@ -17,7 +17,7 @@ import { classifyRequest } from "./sw-routing.js";
 /** @type {ServiceWorkerGlobalScope} */
 // @ts-expect-error — `self` is typed as Window under the project's default
 // lib elsewhere, but this file's own webworker lib types it correctly; the
-// cast is only needed so tooling that doesn't load deno.worker.json (an
+// cast is only needed so tooling that doesn't load tsconfig.worker.json (an
 // editor's default TS server, say) doesn't flag every `self.` access below.
 const worker = self;
 

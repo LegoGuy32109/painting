@@ -1,10 +1,11 @@
+import { test } from "bun:test";
 // @ts-check
-// Deno has no browser IndexedDB; this polyfill stands in for it in tests
+// Bun has no browser IndexedDB; this polyfill stands in for it in tests
 // only — local-db.js itself has zero dependencies, shipped as-is to the
 // browser, which provides the real implementation there.
-import "npm:fake-indexeddb@6.2.5/auto";
+import "fake-indexeddb/auto";
 
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "./support/assert.ts";
 import {
   appendLocalEvent,
   clearAllLocal,
@@ -34,7 +35,7 @@ function pendingEvent(db, canvasId, id) {
   });
 }
 
-Deno.test("canvas_snapshot round-trips baseSequence", async () => {
+test("canvas_snapshot round-trips baseSequence", async () => {
   const db = await openLocalDb();
   await putSnapshot(db, {
     canvasId: "c1",
@@ -47,7 +48,7 @@ Deno.test("canvas_snapshot round-trips baseSequence", async () => {
   db.close();
 });
 
-Deno.test("appendLocalEvent defaults status to pending and by_canvas_status finds it", async () => {
+test("appendLocalEvent defaults status to pending and by_canvas_status finds it", async () => {
   const db = await openLocalDb();
   await appendLocalEvent(db, {
     id: "evt1",
@@ -74,7 +75,7 @@ Deno.test("appendLocalEvent defaults status to pending and by_canvas_status find
   db.close();
 });
 
-Deno.test("local insertion order is preserved via the autoIncrement localKey", async () => {
+test("local insertion order is preserved via the autoIncrement localKey", async () => {
   const db = await openLocalDb();
   const keys = [];
   for (let i = 0; i < 5; i++) {
@@ -98,7 +99,7 @@ Deno.test("local insertion order is preserved via the autoIncrement localKey", a
   db.close();
 });
 
-Deno.test("markSyncedAndGraduate deletes from the outbox and copies into canvas_history when kept", async () => {
+test("markSyncedAndGraduate deletes from the outbox and copies into canvas_history when kept", async () => {
   const db = await openLocalDb();
   const key1 = await appendLocalEvent(db, {
     id: "evt-a",
@@ -136,7 +137,7 @@ Deno.test("markSyncedAndGraduate deletes from the outbox and copies into canvas_
   db.close();
 });
 
-Deno.test("markSyncedAndGraduate just deletes (no history) when keepHistory is false", async () => {
+test("markSyncedAndGraduate just deletes (no history) when keepHistory is false", async () => {
   const db = await openLocalDb();
   const key1 = await appendLocalEvent(db, {
     id: "evt-c",
@@ -160,7 +161,7 @@ Deno.test("markSyncedAndGraduate just deletes (no history) when keepHistory is f
   db.close();
 });
 
-Deno.test("graduation leaves every unacknowledged event pending", async () => {
+test("graduation leaves every unacknowledged event pending", async () => {
   const db = await openLocalDb();
   const acknowledgedKey = await appendLocalEvent(db, {
     id: "evt-acked",
@@ -193,7 +194,7 @@ Deno.test("graduation leaves every unacknowledged event pending", async () => {
   db.close();
 });
 
-Deno.test("cached completed paintings list newest first without exposing owner ids", async () => {
+test("cached completed paintings list newest first without exposing owner ids", async () => {
   const db = await openLocalDb();
   await upsertCanvasLocal(db, {
     id: "p1",
@@ -227,7 +228,7 @@ Deno.test("cached completed paintings list newest first without exposing owner i
   db.close();
 });
 
-Deno.test("the v3 upgrade rebuilds every object store from scratch, dropping old data", async () => {
+test("the v3 upgrade rebuilds every object store from scratch, dropping old data", async () => {
   // Simulate a browser that already has an old-shaped local DB on disk —
   // deliberately deleted and rebuilt from an old version, not just opened
   // fresh, so this actually exercises openLocalDb()'s onupgradeneeded path
@@ -301,7 +302,7 @@ Deno.test("the v3 upgrade rebuilds every object store from scratch, dropping old
   db.close();
 });
 
-Deno.test("listAllPendingLocalEvents groups every canvas's outbox, and only pending events", async () => {
+test("listAllPendingLocalEvents groups every canvas's outbox, and only pending events", async () => {
   const db = await openLocalDb();
   await clearAllLocal(db);
   await pendingEvent(db, "canvas-a", "a1");
@@ -323,14 +324,14 @@ Deno.test("listAllPendingLocalEvents groups every canvas's outbox, and only pend
   db.close();
 });
 
-Deno.test("listAllPendingLocalEvents reports an empty outbox as an empty map", async () => {
+test("listAllPendingLocalEvents reports an empty outbox as an empty map", async () => {
   const db = await openLocalDb();
   await clearAllLocal(db);
   assertEquals((await listAllPendingLocalEvents(db)).size, 0);
   db.close();
 });
 
-Deno.test("rekeyPendingLocalEvents moves pending events to the granted draft id", async () => {
+test("rekeyPendingLocalEvents moves pending events to the granted draft id", async () => {
   const db = await openLocalDb();
   await clearAllLocal(db);
   await pendingEvent(db, "refused-id", "e1");
@@ -352,7 +353,7 @@ Deno.test("rekeyPendingLocalEvents moves pending events to the granted draft id"
   db.close();
 });
 
-Deno.test("rekeyPendingLocalEvents leaves already-synced events on the old canvas", async () => {
+test("rekeyPendingLocalEvents leaves already-synced events on the old canvas", async () => {
   const db = await openLocalDb();
   await clearAllLocal(db);
   const key = await pendingEvent(db, "old-id", "synced");
@@ -380,7 +381,7 @@ Deno.test("rekeyPendingLocalEvents leaves already-synced events on the old canva
   db.close();
 });
 
-Deno.test("clearAllLocal empties every store, not just one canvas", async () => {
+test("clearAllLocal empties every store, not just one canvas", async () => {
   const db = await openLocalDb();
   await pendingEvent(db, "c1", "keep-me");
   await putSnapshot(db, {

@@ -1,8 +1,9 @@
-import { assertEquals } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals } from "./support/assert.ts";
 import { ENV_MANIFEST } from "../scripts/env-manifest.ts";
 
 // Regression test for the whole point of scripts/env-manifest.ts: a
-// developer hit `PAINTING_KEYS must be set` from `deno task dev` because a
+// developer hit `PAINTING_KEYS must be set` from `bun run dev` because a
 // variable was documented in .env.example but never wired into env:check /
 // env:fill's manifest. This test makes that impossible to reintroduce —
 // same technique as tests/asset-manifest_test.ts: an INDEPENDENT scan
@@ -10,9 +11,7 @@ import { ENV_MANIFEST } from "../scripts/env-manifest.ts";
 // compared against the manifest, so the test isn't tautological with the
 // code it's guarding.
 async function namesDeclaredInEnvExample(): Promise<string[]> {
-  const text = await Deno.readTextFile(
-    new URL("../.env.example", import.meta.url),
-  );
+  const text = await Bun.file(new URL("../.env.example", import.meta.url)).text();
   const names: string[] = [];
   for (const line of text.split("\n")) {
     const match = /^([A-Z][A-Z0-9_]*)=/.exec(line);
@@ -21,7 +20,7 @@ async function namesDeclaredInEnvExample(): Promise<string[]> {
   return names;
 }
 
-Deno.test("ENV_MANIFEST covers exactly the variables documented in .env.example", async () => {
+test("ENV_MANIFEST covers exactly the variables documented in .env.example", async () => {
   const declared = await namesDeclaredInEnvExample();
   const manifestNames = ENV_MANIFEST.map((spec) => spec.name);
 
@@ -49,7 +48,7 @@ Deno.test("ENV_MANIFEST covers exactly the variables documented in .env.example"
   assertEquals(declared.length > 0, true);
 });
 
-Deno.test("every ENV_MANIFEST entry has the fields its fill strategy requires", () => {
+test("every ENV_MANIFEST entry has the fields its fill strategy requires", () => {
   for (const spec of ENV_MANIFEST) {
     if (spec.fillStrategy === "generate") {
       assertEquals(
@@ -75,13 +74,13 @@ Deno.test("every ENV_MANIFEST entry has the fields its fill strategy requires", 
   }
 });
 
-Deno.test("PAINTING_DEV is tiered excluded and never fillable", () => {
+test("PAINTING_DEV is tiered excluded and never fillable", () => {
   const spec = ENV_MANIFEST.find((entry) => entry.name === "PAINTING_DEV");
   assertEquals(spec?.tier, "excluded");
   assertEquals(spec?.fillStrategy, "none");
 });
 
-Deno.test("PAINTING_KEYS is the sole boot-tier variable", () => {
+test("PAINTING_KEYS is the sole boot-tier variable", () => {
   const bootNames = ENV_MANIFEST.filter((spec) => spec.tier === "boot").map(
     (spec) => spec.name,
   );

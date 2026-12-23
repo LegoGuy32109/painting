@@ -4,7 +4,7 @@
 // db yet — sync.js hasn't been built — so this is the only way to test those
 // pages for now.
 //
-// Usage: deno run --allow-net --allow-env scripts/seed-dev-canvases.ts
+// Usage: bun scripts/seed-dev-canvases.ts
 
 import {
   appendEvents,
@@ -18,8 +18,8 @@ import { createPixels } from "../src/shared/paint-engine.js";
 import { encodeCells } from "../src/shared/cell-codec.js";
 
 const db = createDb();
-const url = Deno.env.get("TURSO_DB_URL")!;
-const token = Deno.env.get("TURSO_DB_TOKEN")!;
+const url = Bun.env.TURSO_DB_URL!;
+const token = Bun.env.TURSO_DB_TOKEN!;
 const now = Date.now();
 
 /** The 16 base palette colours from docs/joy-of-painting-interface-spec.md. */

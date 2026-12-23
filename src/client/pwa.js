@@ -6,7 +6,7 @@
 // status line, and a restrained install-prompt affordance shown once,
 // after the user has earned some goodwill by signing a painting.
 
-/** @typedef {import("../shared/paint-types.d.ts").SyncStatus} SyncStatus */
+/** @typedef {import("../shared/paint-types.js").SyncStatus} SyncStatus */
 
 const JUST_SIGNED_KEY = "paintingJustSigned";
 const INSTALL_SETTLED_KEY = "installPromptSettled";

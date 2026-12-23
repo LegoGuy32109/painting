@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import type { Client } from "./db.ts";
 
 const migrationsDirectory = new URL("../../migrations/", import.meta.url);
@@ -27,15 +28,12 @@ async function checksum(text: string): Promise<string> {
 }
 
 async function readMigrations(): Promise<Migration[]> {
-  const files: string[] = [];
-  for await (const entry of Deno.readDir(migrationsDirectory)) {
-    if (entry.isFile && /^\d{3}_[a-z0-9_]+\.sql$/.test(entry.name)) {
-      files.push(entry.name);
-    }
-  }
+  const files = (await readdir(migrationsDirectory)).filter((name) =>
+    /^\d{3}_[a-z0-9_]+\.sql$/.test(name)
+  );
   return await Promise.all(
     files.sort().map(async (file) => {
-      const sql = await Deno.readTextFile(new URL(file, migrationsDirectory));
+      const sql = await Bun.file(new URL(file, migrationsDirectory)).text();
       return { version: file, sql, checksum: await checksum(sql) };
     }),
   );

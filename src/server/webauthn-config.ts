@@ -11,7 +11,7 @@
 // rationale and the Related Origin Requests feature this defers.
 //
 // Instead: WEBAUTHN_RP_ID and WEBAUTHN_ORIGINS are fixed per deployment
-// context (see docs/deno-deploy-env-vars.md for how contexts get distinct
+// context (see docs/vercel.md for how environments get distinct
 // values), and every account route hard-gates on them — see
 // requireRelyingParty() below.
 
@@ -28,8 +28,8 @@ const RP_NAME = "Joy of Painting";
 
 /** Returns null when WEBAUTHN_RP_ID / WEBAUTHN_ORIGINS aren't configured — see requireRelyingParty(). */
 export function relyingParty(): RelyingParty | null {
-  const rpId = Deno.env.get("WEBAUTHN_RP_ID");
-  const originsRaw = Deno.env.get("WEBAUTHN_ORIGINS");
+  const rpId = Bun.env.WEBAUTHN_RP_ID;
+  const originsRaw = Bun.env.WEBAUTHN_ORIGINS;
   if (!rpId || !originsRaw) return null;
   const expectedOrigins = originsRaw
     .split(",")
