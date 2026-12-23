@@ -1,6 +1,6 @@
 // @ts-check
 
-/** @typedef {import("../shared/paint-types.d.ts").LiveStreamMessage} LiveStreamMessage */
+/** @typedef {import("../shared/paint-types.js").LiveStreamMessage} LiveStreamMessage */
 
 const messageTypes = new Set([
   "sync",

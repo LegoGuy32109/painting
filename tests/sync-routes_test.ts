@@ -752,7 +752,8 @@ test("the SSE stream sends real diffs for strokes, and a full resync only for un
       const separatorIndex = buffer.indexOf("\n\n");
       const frame = buffer.slice(0, separatorIndex);
       buffer = buffer.slice(separatorIndex + 2);
-      if (frame.startsWith(": ")) return await nextMessage(); // keep-alive comment
+      // Keep-alive comments and the reconnect delay carry no data.
+      if (!frame.startsWith("data: ")) return await nextMessage();
       return JSON.parse(frame.replace(/^data: /, ""));
     }
 

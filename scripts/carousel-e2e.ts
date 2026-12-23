@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { assert, assertEquals } from "./support/assert.ts";
+import { ok as assert, deepStrictEqual as assertEquals } from "node:assert/strict";
 import { chromium, type Page } from "playwright-core";
 import { createDb, listActiveCanvases } from "../src/server/db.ts";
 import { migrateDatabase } from "../src/server/migrations.ts";
@@ -639,5 +639,5 @@ async function recordVideo(page: Page, name: string): Promise<void> {
     ],
     { stderr: "pipe" },
   );
-  if (await command.exited !== 0) throw new Error(await command.stderr.text());
+  if (await command.exited !== 0) throw new Error(await new Response(command.stderr).text());
 }

@@ -21,7 +21,11 @@ import { fileURLToPath } from "node:url";
 // real, so the reported device condition is reproduced without a device.
 // Only Chromium is available here; there is no WebKit to test Safari itself.
 
-import { assert, assertEquals, assertNotEquals } from "./support/assert.ts";
+import {
+  deepStrictEqual as assertEquals,
+  notDeepStrictEqual as assertNotEquals,
+  ok as assert,
+} from "node:assert/strict";
 import { chromium, type Page } from "playwright-core";
 import { createDb } from "../src/server/db.ts";
 import { migrateDatabase } from "../src/server/migrations.ts";

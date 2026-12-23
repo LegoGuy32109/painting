@@ -1,12 +1,12 @@
 // @ts-check
 
-/** @typedef {import("../shared/paint-types.d.ts").CanvasLocalRecord} CanvasLocalRecord */
-/** @typedef {import("../shared/paint-types.d.ts").GuestCanvasesResponse} GuestCanvasesResponse */
-/** @typedef {import("../shared/paint-types.d.ts").PublicCanvas} PublicCanvas */
-/** @typedef {import("../shared/paint-types.d.ts").ProfileSummaryResponse} ProfileSummaryResponse */
-/** @typedef {import("../shared/paint-types.d.ts").CredentialSummary} CredentialSummary */
-/** @typedef {import("../shared/paint-types.d.ts").DraftMergeSummary} DraftMergeSummary */
-/** @typedef {import("../shared/paint-types.d.ts").LoginVerifyPendingResponse} LoginVerifyPendingResponse */
+/** @typedef {import("../shared/paint-types.js").CanvasLocalRecord} CanvasLocalRecord */
+/** @typedef {import("../shared/paint-types.js").GuestCanvasesResponse} GuestCanvasesResponse */
+/** @typedef {import("../shared/paint-types.js").PublicCanvas} PublicCanvas */
+/** @typedef {import("../shared/paint-types.js").ProfileSummaryResponse} ProfileSummaryResponse */
+/** @typedef {import("../shared/paint-types.js").CredentialSummary} CredentialSummary */
+/** @typedef {import("../shared/paint-types.js").DraftMergeSummary} DraftMergeSummary */
+/** @typedef {import("../shared/paint-types.js").LoginVerifyPendingResponse} LoginVerifyPendingResponse */
 
 import {
   clearAllLocal,

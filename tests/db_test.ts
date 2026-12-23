@@ -1,5 +1,10 @@
 import { test } from "bun:test";
-import { assertEquals, assertMatch, assertRejects } from "./support/assert.ts";
+import {
+  assertEquals,
+  assertMatch,
+  assertRejects,
+  assertThrows,
+} from "./support/assert.ts";
 import {
   appendEvents,
   completeCanvas,
@@ -12,6 +17,7 @@ import {
   deleteCredential,
   deleteGuestDraft,
   ensureProfile,
+  getCanvasOwnerId,
   getCompletedCanvas,
   getOrCreateDraft,
   getProfile,
@@ -26,6 +32,11 @@ import {
 import { migrateDatabase } from "../src/server/migrations.ts";
 import { ulid } from "../src/shared/ulid.js";
 import { backfillProfiles } from "../scripts/backfill-profiles.ts";
+import {
+  applyMoves,
+  listOwners,
+  planMoves,
+} from "../scripts/move-paintings.ts";
 
 const db = createDb();
 await migrateDatabase(db);
@@ -622,6 +633,66 @@ test("backfillProfiles creates one profile per distinct owner_id, each with its 
     await dropCanvas(canvasB1);
     await dropProfile(ownerA);
     await dropProfile(ownerB);
+  }
+});
+
+test("moving paintings gives an account every completed painting and one draft, and deletes nothing", async () => {
+  const oldAccount = `move-old-${ulid()}`;
+  const guest = `move-guest-${ulid()}`;
+  const newAccount = `move-new-${ulid()}`;
+  const bystander = `move-bystander-${ulid()}`;
+  const owners = [oldAccount, guest, newAccount, bystander];
+  const completed = [
+    await makeCanvasFor(oldAccount, 1_000),
+    await makeCanvasFor(oldAccount, 2_000),
+    await makeCanvasFor(guest, 3_000),
+  ];
+  const untouched = await makeCanvasFor(bystander, 4_000);
+  const oldDraft = ulid();
+  const guestDraft = ulid();
+  await createCanvas(db, oldDraft, oldAccount, emptyPixels(), 5_000);
+  await createCanvas(db, guestDraft, guest, emptyPixels(), 6_000);
+  try {
+    for (const owner of owners) await ensureProfile(db, owner, 1_000);
+    const { handle } = (await getProfile(db, newAccount))!;
+
+    // Nobody could sign in to see the paintings.
+    const before = await listOwners(db);
+    assertThrows(() => planMoves(before, [oldAccount], newAccount));
+
+    await insertCredential(db, {
+      credentialId: `credential-${newAccount}`,
+      profileId: newAccount,
+      publicKey: new Uint8Array([1]),
+      counter: 0,
+      transports: null,
+      aaguid: null,
+      backupEligible: false,
+      backedUp: false,
+      createdAt: 1_000,
+    });
+    const listed = await listOwners(db);
+    assertThrows(() => planMoves(listed, [newAccount], newAccount));
+    assertThrows(() => planMoves(listed, ["nobody"], newAccount));
+
+    const moves = planMoves(listed, [oldAccount, guest], handle!);
+    assertEquals(moves.map((move) => move.movesDraft), [true, false]);
+    await applyMoves(db, moves);
+
+    for (const id of [...completed, oldDraft]) {
+      assertEquals(await getCanvasOwnerId(db, id), newAccount);
+    }
+    assertEquals(await getCanvasOwnerId(db, guestDraft), guest);
+    assertEquals(await getCanvasOwnerId(db, untouched), bystander);
+  } finally {
+    for (const id of [...completed, untouched, oldDraft, guestDraft]) {
+      await dropCanvas(id);
+    }
+    await db.execute({
+      sql: "DELETE FROM credentials WHERE profile_id = ?",
+      args: [newAccount],
+    });
+    for (const owner of owners) await dropProfile(owner);
   }
 });
 

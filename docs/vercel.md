@@ -59,8 +59,10 @@ Without the two `WEBAUTHN_` variables a preview answers 501 on the passkey
 routes, and guest painting works (see `RELATED-ORIGIN-REQUESTS.md`). Never set
 `PAINTING_DEV` on Vercel.
 
-**Moving an existing deployment:** copy `PAINTING_KEYS` exactly. A guest without
-a passkey is known only by a cookie signed with it, so a new key cuts every guest
-off from their paintings.
+**A new `PAINTING_KEYS`** signs every browser out. Accounts sign in again with
+their passkey and keep their paintings, as long as the database and
+`WEBAUTHN_RP_ID` stay the same. A guest without a passkey is known only by the
+cookie, so their paintings stay in the database but no longer open for them.
+`scripts/move-paintings.ts` moves paintings from an old profile to an account.
 
 A changed variable takes effect on the next deployment.

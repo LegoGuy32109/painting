@@ -1,18 +1,18 @@
 // @ts-check
 
-/** @typedef {import("../shared/paint-types.d.ts").PaletteSelection} PaletteSelection */
-/** @typedef {import("../shared/paint-types.d.ts").BrushSize} BrushSize */
-/** @typedef {import("../shared/paint-types.d.ts").OpacityPercent} OpacityPercent */
-/** @typedef {import("../shared/paint-types.d.ts").PaintProgressDetail} PaintProgressDetail */
-/** @typedef {import("../shared/paint-types.d.ts").StrokeCommittedDetail} StrokeCommittedDetail */
-/** @typedef {import("../shared/paint-types.d.ts").UndoAvailabilityDetail} UndoAvailabilityDetail */
-/** @typedef {import("../shared/paint-types.d.ts").UndoCommittedDetail} UndoCommittedDetail */
-/** @typedef {import("../shared/paint-types.d.ts").ColorPickedDetail} ColorPickedDetail */
-/** @typedef {import("../shared/paint-types.d.ts").Cell} Cell */
-/** @typedef {import("../shared/paint-types.d.ts").PaletteState} PaletteState */
-/** @typedef {import("../shared/paint-types.d.ts").PaletteStateChangedDetail} PaletteStateChangedDetail */
-/** @typedef {import("../shared/paint-types.d.ts").PixelChange} PixelChange */
-/** @typedef {import("../shared/paint-types.d.ts").Stroke} Stroke */
+/** @typedef {import("../shared/paint-types.js").PaletteSelection} PaletteSelection */
+/** @typedef {import("../shared/paint-types.js").BrushSize} BrushSize */
+/** @typedef {import("../shared/paint-types.js").OpacityPercent} OpacityPercent */
+/** @typedef {import("../shared/paint-types.js").PaintProgressDetail} PaintProgressDetail */
+/** @typedef {import("../shared/paint-types.js").StrokeCommittedDetail} StrokeCommittedDetail */
+/** @typedef {import("../shared/paint-types.js").UndoAvailabilityDetail} UndoAvailabilityDetail */
+/** @typedef {import("../shared/paint-types.js").UndoCommittedDetail} UndoCommittedDetail */
+/** @typedef {import("../shared/paint-types.js").ColorPickedDetail} ColorPickedDetail */
+/** @typedef {import("../shared/paint-types.js").Cell} Cell */
+/** @typedef {import("../shared/paint-types.js").PaletteState} PaletteState */
+/** @typedef {import("../shared/paint-types.js").PaletteStateChangedDetail} PaletteStateChangedDetail */
+/** @typedef {import("../shared/paint-types.js").PixelChange} PixelChange */
+/** @typedef {import("../shared/paint-types.js").Stroke} Stroke */
 
 import {
   applyStamp,

@@ -10,8 +10,8 @@
 // too (a client-side .jpaint decoder is useless if the format can only be
 // read on the server). See AGENTS.md for the src/shared/ convention.
 
-/** @typedef {import("./paint-types.d.ts").JpaintDocument} JpaintDocument */
-/** @typedef {import("./paint-types.d.ts").JpaintEvent} JpaintEvent */
+/** @typedef {import("./paint-types.js").JpaintDocument} JpaintDocument */
+/** @typedef {import("./paint-types.js").JpaintEvent} JpaintEvent */
 
 export const JPAINT_FORMAT_VERSION = 1;
 

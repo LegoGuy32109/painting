@@ -4,16 +4,16 @@
 // @simplewebauthn/browser — AGENTS.md keeps src/client/ at zero client
 // dependencies).
 
-/** @typedef {import("../shared/paint-types.d.ts").RegisterOptionsResponse} RegisterOptionsResponse */
-/** @typedef {import("../shared/paint-types.d.ts").RegisterVerifyResponse} RegisterVerifyResponse */
-/** @typedef {import("../shared/paint-types.d.ts").RenameHandleResponse} RenameHandleResponse */
-/** @typedef {import("../shared/paint-types.d.ts").ProfileSummaryResponse} ProfileSummaryResponse */
-/** @typedef {import("../shared/paint-types.d.ts").LoginOptionsResponse} LoginOptionsResponse */
-/** @typedef {import("../shared/paint-types.d.ts").LoginVerifyResponse} LoginVerifyResponse */
-/** @typedef {import("../shared/paint-types.d.ts").MergeResponse} MergeResponse */
-/** @typedef {import("../shared/paint-types.d.ts").LogoutResponse} LogoutResponse */
-/** @typedef {import("../shared/paint-types.d.ts").TransferGenerateResponse} TransferGenerateResponse */
-/** @typedef {import("../shared/paint-types.d.ts").TransferConsumeResponse} TransferConsumeResponse */
+/** @typedef {import("../shared/paint-types.js").RegisterOptionsResponse} RegisterOptionsResponse */
+/** @typedef {import("../shared/paint-types.js").RegisterVerifyResponse} RegisterVerifyResponse */
+/** @typedef {import("../shared/paint-types.js").RenameHandleResponse} RenameHandleResponse */
+/** @typedef {import("../shared/paint-types.js").ProfileSummaryResponse} ProfileSummaryResponse */
+/** @typedef {import("../shared/paint-types.js").LoginOptionsResponse} LoginOptionsResponse */
+/** @typedef {import("../shared/paint-types.js").LoginVerifyResponse} LoginVerifyResponse */
+/** @typedef {import("../shared/paint-types.js").MergeResponse} MergeResponse */
+/** @typedef {import("../shared/paint-types.js").LogoutResponse} LogoutResponse */
+/** @typedef {import("../shared/paint-types.js").TransferGenerateResponse} TransferGenerateResponse */
+/** @typedef {import("../shared/paint-types.js").TransferConsumeResponse} TransferConsumeResponse */
 
 import { normalizeTransferCode } from "../shared/transfer-code.js";
 
