@@ -1,4 +1,5 @@
-import { assertEquals, assertMatch, assertNotEquals } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals, assertMatch, assertNotEquals } from "./support/assert.ts";
 import {
   guestSession,
   issueSessionFor,
@@ -17,18 +18,15 @@ const PRIMARY_KID = "kprim";
 const OLD_KID = "kold";
 const primaryKeyBytes = crypto.getRandomValues(new Uint8Array(32));
 const oldKeyBytes = crypto.getRandomValues(new Uint8Array(32));
-Deno.env.set(
-  "PAINTING_KEYS",
-  `${PRIMARY_KID}:${base64Url(primaryKeyBytes)},${OLD_KID}:${
+Bun.env.PAINTING_KEYS = `${PRIMARY_KID}:${base64Url(primaryKeyBytes)},${OLD_KID}:${
     base64Url(oldKeyBytes)
-  }`,
-);
+  }`;
 
 // --- Legacy (pre-keyset) secrets, verification-only ------------------------
 const LEGACY_PRIMARY_SECRET = "test-guest-session-secret-primary-32-bytes";
 const LEGACY_PREVIOUS_SECRET = "test-guest-session-secret-previous-32-bytes";
-Deno.env.set("GUEST_SESSION_SECRET", LEGACY_PRIMARY_SECRET);
-Deno.env.set("GUEST_SESSION_SECRET_PREVIOUS", LEGACY_PREVIOUS_SECRET);
+Bun.env.GUEST_SESSION_SECRET = LEGACY_PRIMARY_SECRET;
+Bun.env.GUEST_SESSION_SECRET_PREVIOUS = LEGACY_PREVIOUS_SECRET;
 
 async function legacyHmacKey(secret: string): Promise<CryptoKey> {
   return await crypto.subtle.importKey(
@@ -148,7 +146,7 @@ function cookieToken(response: string): string {
 
 const SOME_GUEST_ID = "01234567-89ab-4cde-89ab-0123456789ab";
 
-Deno.test("a v1 token still verifies and is re-issued as v4 with epoch 0", async () => {
+test("a v1 token still verifies and is re-issued as v4 with epoch 0", async () => {
   const token = await v1Token(SOME_GUEST_ID);
   const session = await guestSession(requestWithCookie(token), false);
   assertEquals(session?.guestId, SOME_GUEST_ID);
@@ -158,7 +156,7 @@ Deno.test("a v1 token still verifies and is re-issued as v4 with epoch 0", async
   );
 });
 
-Deno.test("a v2 token still verifies and is re-issued as v4 with epoch 0", async () => {
+test("a v2 token still verifies and is re-issued as v4 with epoch 0", async () => {
   const token = await v2Token(SOME_GUEST_ID, Date.now());
   const session = await guestSession(requestWithCookie(token), false);
   assertEquals(session?.guestId, SOME_GUEST_ID);
@@ -168,7 +166,7 @@ Deno.test("a v2 token still verifies and is re-issued as v4 with epoch 0", async
   );
 });
 
-Deno.test("a v4 token round-trips: sign then verify yields the same uuid, kid, epoch, no reissue", async () => {
+test("a v4 token round-trips: sign then verify yields the same uuid, kid, epoch, no reissue", async () => {
   const created = await guestSession(new Request("http://localhost/"), true);
   const token = cookieToken(created?.setCookie ?? "");
   assertMatch(token, new RegExp(`^v4\\.${PRIMARY_KID}\\.`));
@@ -178,7 +176,7 @@ Deno.test("a v4 token round-trips: sign then verify yields the same uuid, kid, e
   assertEquals(verified?.setCookie, null);
 });
 
-Deno.test("a v4 token older than 30 days is re-issued; a fresh one is not", async () => {
+test("a v4 token older than 30 days is re-issued; a fresh one is not", async () => {
   const now = Date.now();
   const oldToken = await v4Token(
     SOME_GUEST_ID,
@@ -209,7 +207,7 @@ Deno.test("a v4 token older than 30 days is re-issued; a fresh one is not", asyn
   assertEquals(freshSession?.setCookie, null);
 });
 
-Deno.test("a future-dated but validly signed v4 token is accepted and reissued, not rejected", async () => {
+test("a future-dated but validly signed v4 token is accepted and reissued, not rejected", async () => {
   // A signature-valid future issuedAt can only have come from our own
   // signer (e.g. clock skew between server instances) — it must never be
   // treated as a forgery and destroy the guest's identity. It should be
@@ -232,7 +230,7 @@ Deno.test("a future-dated but validly signed v4 token is accepted and reissued, 
   assertNotEquals(cookieToken(session?.setCookie ?? ""), token);
 });
 
-Deno.test("a token signed under a non-primary kid verifies and is re-issued under the primary kid", async () => {
+test("a token signed under a non-primary kid verifies and is re-issued under the primary kid", async () => {
   const token = await v3Token(SOME_GUEST_ID, Date.now(), OLD_KID, oldKeyBytes);
   const session = await guestSession(requestWithCookie(token), false);
   assertEquals(session?.guestId, SOME_GUEST_ID);
@@ -243,7 +241,7 @@ Deno.test("a token signed under a non-primary kid verifies and is re-issued unde
   assertNotEquals(cookieToken(session?.setCookie ?? ""), token);
 });
 
-Deno.test("a token signed under an unknown kid is rejected", async () => {
+test("a token signed under an unknown kid is rejected", async () => {
   const unknownKeyBytes = crypto.getRandomValues(new Uint8Array(32));
   const token = await v3Token(
     SOME_GUEST_ID,
@@ -255,7 +253,7 @@ Deno.test("a token signed under an unknown kid is rejected", async () => {
   assertEquals(session, null);
 });
 
-Deno.test("a tampered signature is rejected", async () => {
+test("a tampered signature is rejected", async () => {
   const token = await v3Token(
     SOME_GUEST_ID,
     Date.now(),
@@ -267,7 +265,7 @@ Deno.test("a tampered signature is rejected", async () => {
   assertEquals(session, null);
 });
 
-Deno.test("a token with a valid signature but malformed uuid is rejected", async () => {
+test("a token with a valid signature but malformed uuid is rejected", async () => {
   const token = await v3Token(
     "not-a-real-uuid",
     Date.now(),
@@ -278,7 +276,7 @@ Deno.test("a token with a valid signature but malformed uuid is rejected", async
   assertEquals(session, null);
 });
 
-Deno.test("a v1 token signed with the legacy previous secret verifies and is re-issued as v4 with epoch 0", async () => {
+test("a v1 token signed with the legacy previous secret verifies and is re-issued as v4 with epoch 0", async () => {
   const token = await v1Token(SOME_GUEST_ID, LEGACY_PREVIOUS_SECRET);
   const session = await guestSession(requestWithCookie(token), false);
   assertEquals(session?.guestId, SOME_GUEST_ID);
@@ -289,20 +287,20 @@ Deno.test("a v1 token signed with the legacy previous secret verifies and is re-
   assertNotEquals(cookieToken(session?.setCookie ?? ""), token);
 });
 
-Deno.test("Lax cookie attribute replaces the old Strict setting", async () => {
+test("Lax cookie attribute replaces the old Strict setting", async () => {
   const session = await guestSession(new Request("http://localhost/"), true);
   assertMatch(session?.setCookie ?? "", /SameSite=Lax/);
 });
 
 // --- Phase 4: session_epoch ------------------------------------------------
 
-Deno.test("a v3 (pre-epoch) token migrates to v4 carrying epoch 0", async () => {
+test("a v3 (pre-epoch) token migrates to v4 carrying epoch 0", async () => {
   const token = await v3Token(SOME_GUEST_ID, Date.now(), PRIMARY_KID, primaryKeyBytes);
   const session = await guestSession(requestWithCookie(token), false);
   assertEquals(session?.epoch, 0);
 });
 
-Deno.test("a v4 token round-trips a nonzero epoch", async () => {
+test("a v4 token round-trips a nonzero epoch", async () => {
   const token = await v4Token(
     SOME_GUEST_ID,
     Date.now(),
@@ -316,7 +314,7 @@ Deno.test("a v4 token round-trips a nonzero epoch", async () => {
   assertEquals(session?.setCookie, null);
 });
 
-Deno.test("reissuing a stale v4 token carries its embedded epoch forward unchanged, no database lookup possible here", async () => {
+test("reissuing a stale v4 token carries its embedded epoch forward unchanged, no database lookup possible here", async () => {
   const now = Date.now();
   const staleToken = await v4Token(
     SOME_GUEST_ID,
@@ -336,7 +334,7 @@ Deno.test("reissuing a stale v4 token carries its embedded epoch forward unchang
   assertEquals(reVerified?.epoch, 7);
 });
 
-Deno.test("a v4 token with a malformed (non-numeric) epoch is rejected", async () => {
+test("a v4 token with a malformed (non-numeric) epoch is rejected", async () => {
   const kid = PRIMARY_KID;
   const issuedAt = Date.now();
   const root = await crypto.subtle.importKey(
@@ -369,7 +367,7 @@ Deno.test("a v4 token with a malformed (non-numeric) epoch is rejected", async (
   assertEquals(session, null);
 });
 
-Deno.test("issueSessionFor mints a session for a SPECIFIC profile id and epoch, ignoring the request's existing cookie", async () => {
+test("issueSessionFor mints a session for a SPECIFIC profile id and epoch, ignoring the request's existing cookie", async () => {
   const req = requestWithCookie(
     await v4Token(SOME_GUEST_ID, Date.now(), 0, PRIMARY_KID, primaryKeyBytes),
   );
@@ -385,7 +383,7 @@ Deno.test("issueSessionFor mints a session for a SPECIFIC profile id and epoch, 
   assertEquals(reVerified?.epoch, 3);
 });
 
-Deno.test("sessionEpochValid compares a session's embedded epoch against a given current value", () => {
+test("sessionEpochValid compares a session's embedded epoch against a given current value", () => {
   assertEquals(sessionEpochValid({ guestId: "x", epoch: 4, setCookie: null }, 4), true);
   assertEquals(sessionEpochValid({ guestId: "x", epoch: 4, setCookie: null }, 5), false);
 });

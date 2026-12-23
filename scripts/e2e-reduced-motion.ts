@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // End-to-end regression test for completed-painting replay, run under both
 // prefers-reduced-motion settings.
 //
@@ -20,7 +21,7 @@
 // real, so the reported device condition is reproduced without a device.
 // Only Chromium is available here; there is no WebKit to test Safari itself.
 
-import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import { assert, assertEquals, assertNotEquals } from "./support/assert.ts";
 import { chromium, type Page } from "playwright-core";
 import { createDb } from "../src/server/db.ts";
 import { migrateDatabase } from "../src/server/migrations.ts";
@@ -176,12 +177,12 @@ console.log(
   "Creating ephemeral Turso database for the reduced-motion e2e run...",
 );
 const ephemeral = await createEphemeralDatabase("reduced-motion");
-let server: Deno.ChildProcess | null = null;
+let server: Bun.Subprocess | null = null;
 let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null;
 
 try {
-  Deno.env.set("TURSO_DB_URL", ephemeral.url);
-  Deno.env.set("TURSO_DB_TOKEN", ephemeral.token);
+  Bun.env.TURSO_DB_URL = ephemeral.url;
+  Bun.env.TURSO_DB_TOKEN = ephemeral.token;
   const db = createDb();
   await migrateDatabase(db);
   // Only completed fixtures are needed: populateSlot() offers a completed
@@ -191,20 +192,19 @@ try {
   // and far cheaper against a fresh cloud database than the default 21.
   await seedCompletedFixtures(db, ephemeral.url, ephemeral.token, 1);
 
-  server = new Deno.Command(Deno.execPath(), {
-    args: ["run", "-A", "src/server/main.ts"],
-    cwd: new URL("..", import.meta.url),
+  server = Bun.spawn([process.execPath, "--no-env-file", "server.ts"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: {
-      ...Deno.env.toObject(),
+      ...Bun.env,
       PORT: String(port),
       TURSO_DB_URL: ephemeral.url,
       TURSO_DB_TOKEN: ephemeral.token,
       GUEST_SESSION_SECRET: "reduced-motion-e2e-guest-session-secret-32b",
       PAINTING_KEYS: `e2e:${randomKey()}`,
     },
-    stdout: "null",
+    stdout: "ignore",
     stderr: "inherit",
-  }).spawn();
+  });
   await waitForServer();
 
   browser = await chromium.launch({
@@ -254,7 +254,7 @@ try {
     try {
       server.kill("SIGTERM");
     } catch { /* already exited */ }
-    await server.status.catch(() => {});
+    await server.exited;
   }
   console.log(`Deleting ephemeral database: ${ephemeral.name}`);
   await ephemeral.remove();

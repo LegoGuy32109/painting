@@ -11,7 +11,7 @@ because it's the only engine that supports `BEGIN CONCURRENT` — see
 | ---------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
 | `painting-prod`        | Real production data, served at `paint.joshhale.me`   | Persistent                                                    |
 | `painting-dev`         | The `dev` branch / any preview deploy                 | Disposable; recreate for schema changes                       |
-| `painting-local`       | Your own machine running `deno task dev` or `test:db` | Persistent                                                    |
+| `painting-local`       | Your own machine running `bun run dev` or `test:db` | Persistent                                                    |
 | `painting-test-<slug>` | One per `test:e2e` run                                | Created, migrated, tested, deleted every run — never persists |
 
 Every database is provisioned with `use_tursodb: true`. Without that flag you
@@ -19,8 +19,8 @@ get the classic engine, which rejects `BEGIN CONCURRENT` with a hard SQL parse
 error — confirmed the hard way once, when `painting` (the very first database
 here) turned out to be classic-engine and had to be replaced.
 
-The mapping from database to _where it's actually used_ (which Deno Deploy
-context reads which database) lives in `docs/deno-deploy-env-vars.md` — this
+The mapping from database to _where it's actually used_ (which Vercel
+environment reads which database) lives in `docs/vercel.md` — this
 file is just about the databases themselves.
 
 ## Creating a database
@@ -49,7 +49,7 @@ cannot accidentally paper over a missing schema change:
 ```bash
 TURSO_DB_URL="libsql://painting-dev-legoguy.aws-us-east-2.turso.io" \
 TURSO_DB_TOKEN="<jwt from above>" \
-deno task bootstrap:dev
+bun run bootstrap:dev
 ```
 
 ## Schema changes
@@ -72,24 +72,24 @@ deployment target and is never changed by either database script.
 
 The environment tools accept `Prod`, `Preview`, or `Development`. Preview and
 Development currently both target `painting-dev`; the latter identifies the
-dev-branch workflow even though the Deno Deploy API currently presents that
-branch timeline as Preview. The scripts use `TURSO_API_KEY` and `TURSO_ORG_SLUG`
+dev-branch workflow even though Vercel presents that
+branch's deployments as Preview. The scripts use `TURSO_API_KEY` and `TURSO_ORG_SLUG`
 to resolve the database and mint a connection token whose value exists only in
 the current process. Turso records issued tokens, but the scripts neither log
 nor write their values; `.env` does not need one URL/token pair per environment.
 Alternatively, matching `TURSO_DB_URL` and `TURSO_DB_TOKEN` values override that
-path. Deno Deploy lists secret variables as `null`, so it cannot supply the
+path. Vercel never shows a sensitive variable again, so it cannot supply the
 token to these local commands.
 
 ```bash
-deno task backup:db Development
+bun run backup:db Development
 ```
 
 The command writes a JSON snapshot under ignored `backups/`. To erase painting
 data while retaining the database schema and its migration ledger, use:
 
 ```bash
-deno task clear:db Development --confirm Development
+bun run clear:db Development --confirm Development
 ```
 
 Clearing is irreversible. Production clearing requires the additional
@@ -108,9 +108,9 @@ After the production release is approved, use the Turso organization credentials
 already in `.env` (or explicit production database credentials):
 
 ```bash
-deno task migrate:prod --dry-run
+bun run migrate:prod --dry-run
 
-deno task migrate:prod
+bun run migrate:prod
 ```
 
 Run the migration before deploying code that requires it. The runner maintains
@@ -144,7 +144,7 @@ curl -s -H "Authorization: Bearer $TURSO_API_KEY" \
 
 ## Ephemeral test databases
 
-`scripts/ephemeral-test-db.ts` (run via `deno task test:e2e`) automates the
+`scripts/ephemeral-test-db.ts` (run via `bun run test:e2e`) automates the
 whole create → apply the production migration history → test → delete cycle for
 a throwaway `painting-test-<time-slug>` database. The slug means more than one
 can exist at once — a local run and a CI run, or several CI runs, don't collide.

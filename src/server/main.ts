@@ -62,7 +62,7 @@ import {
   sessionEpochValid,
   withSessionCookie,
 } from "./guest-session.ts";
-import { assertSigningKeysConfigured, fromBase64Url } from "./signing-keys.ts";
+import { fromBase64Url } from "./signing-keys.ts";
 import { signMergeToken, verifyMergeToken } from "./merge-token.ts";
 import { mintUniqueHandle } from "./handles.ts";
 import { requireRelyingParty } from "./webauthn-config.ts";
@@ -125,7 +125,7 @@ const clientFile = (path: string) =>
   new URL(`../client/${path}`, import.meta.url);
 
 function isDevMode(): boolean {
-  return Deno.env.get("PAINTING_DEV") === "1";
+  return Bun.env.PAINTING_DEV === "1";
 }
 
 function staticHeaders(contentType: string, immutable = false): HeadersInit {
@@ -134,7 +134,7 @@ function staticHeaders(contentType: string, immutable = false): HeadersInit {
     "cache-control": immutable
       ? "public, max-age=31536000, immutable"
       : "public, max-age=0, must-revalidate",
-    "deno-cdn-cache-control": immutable
+    "vercel-cdn-cache-control": immutable
       ? "public, s-maxage=31536000"
       : "public, s-maxage=60",
   };
@@ -143,8 +143,10 @@ function staticHeaders(contentType: string, immutable = false): HeadersInit {
 function htmlHeaders(): HeadersInit {
   return {
     "content-type": "text/html",
+    // Never cached at the edge: Vercel's cache ignores cookies, so a page
+    // cached for a returning guest would reach a new visitor without the
+    // set-cookie that starts their session, and every write would then 401.
     "cache-control": "no-cache",
-    "deno-cdn-cache-control": "public, s-maxage=60",
     "content-security-policy":
       "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
       "style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; " +
@@ -162,8 +164,8 @@ function getDb(): Client {
 }
 
 function getDbCreds(): { url: string; token: string } {
-  const url = Deno.env.get("TURSO_DB_URL");
-  const token = Deno.env.get("TURSO_DB_TOKEN");
+  const url = Bun.env.TURSO_DB_URL;
+  const token = Bun.env.TURSO_DB_TOKEN;
   if (!url || !token) {
     throw new Error("TURSO_DB_URL and TURSO_DB_TOKEN must be set");
   }
@@ -189,11 +191,9 @@ function blankPixels(): Uint8Array {
 
 // Live-view fan-out: one canvas can have several viewers, each holding open
 // an SSE connection to THIS instance. broadcastEvents() is the same-instance
-// fast path — free, and often the only path taken, since the new
-// (non-Classic) Deno Deploy platform runs a small number of regions/
-// instances. It is not sufficient alone: that platform has no
-// BroadcastChannel or other cross-instance pub/sub (BroadcastChannel is
-// Classic-only, sunsetting 2026-07-20), so a push landing on instance A
+// fast path — free, and often the only path taken, since Vercel puts
+// concurrent requests on one function instance while it can. It is not
+// sufficient alone: instances share no memory, so a push landing on instance A
 // never reaches a viewer's SSE connection held on instance B through
 // broadcastEvents() alone. ensurePolling() below is the cross-instance
 // backstop, using Turso itself — already the single source of truth for
@@ -255,6 +255,66 @@ async function broadcastEvents(
       subs.delete(controller);
     }
   }
+}
+
+// Vercel ends a function after 300 seconds. Ending each stream before that
+// keeps the end clean, and it bounds the database polling for a viewer whose
+// disconnect never reaches this server. EventSource reconnects on its own and
+// starts again from a full snapshot.
+const STREAM_LIFETIME_MS = 240_000;
+const STREAM_KEEP_ALIVE_MS = 15_000;
+
+/** An SSE response that lives from `subscribe` until the viewer or the clock ends it. */
+function eventStream(
+  subscribe: (
+    controller: ReadableStreamDefaultController<Uint8Array>,
+  ) => Promise<void>,
+  unsubscribe: (
+    controller: ReadableStreamDefaultController<Uint8Array>,
+  ) => unknown,
+): Response {
+  const encoder = new TextEncoder();
+  let stop = () => {};
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const keepAlive = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(": keep-alive\n\n"));
+        } catch {
+          stop();
+        }
+      }, STREAM_KEEP_ALIVE_MS);
+      const lifetime = setTimeout(() => {
+        stop();
+        try {
+          controller.close();
+        } catch { /* The viewer already left. */ }
+      }, STREAM_LIFETIME_MS);
+      stop = () => {
+        clearInterval(keepAlive);
+        clearTimeout(lifetime);
+        unsubscribe(controller);
+      };
+      controller.enqueue(encoder.encode("retry: 1000\n\n"));
+      try {
+        await subscribe(controller);
+      } catch (error) {
+        stop();
+        throw error;
+      }
+    },
+    cancel() {
+      stop();
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache",
+      "connection": "keep-alive",
+      "x-accel-buffering": "no",
+    },
+  });
 }
 
 const POLL_INTERVAL_MS = 200;
@@ -622,38 +682,49 @@ function decodeCompletedCursor(value: string | null) {
  * (rate-limit.ts's consumeIpMutation) — NOT cryptographically
  * trustworthy, and not used for anything beyond throttling.
  *
- * `info.remoteAddr` (the second argument Deno.serve's handler receives)
- * is the direct TCP peer — on Deno Deploy that is the platform's OWN edge
+ * `peerAddress` (Bun's `server.requestIP()`, see server.ts)
+ * is the direct TCP peer — on Vercel that is the platform's OWN edge
  * proxy, never the real visitor, so it is useless here except as a
- * last-resort fallback for local dev (`deno task dev`, where there IS no
- * proxy in front and remoteAddr genuinely is the caller). In front of a
+ * last-resort fallback for local dev (`bun run dev`, where there IS no
+ * proxy in front and peerAddress genuinely is the caller). In front of a
  * proxy, the standard signal is the `x-forwarded-for` header; this reads
  * its LAST comma-separated entry, not the first — the first entry in a
  * multi-hop chain is whatever the ORIGINAL client sent and is entirely
  * attacker-controlled, while the last entry is the one the closest
  * (most-trusted, hardest to spoof) proxy hop appended. For this app's
- * single-hop Deno Deploy topology that last entry is the address Deno
- * Deploy's own edge recorded. A request carrying neither header nor
+ * single-hop topology that last entry is the address Vercel's own edge
+ * recorded (it overwrites whatever the client sent). A request carrying neither header nor
  * connection info (as in plain unit tests calling handler(req) directly)
  * collapses to the literal string "unknown" — every such caller then
  * shares one rate-limit bucket, which is fine for tests and means this
  * path fails safe (over-throttling a shared "unknown" bucket) rather than
  * unsafe (no limiting at all).
  */
-function clientIp(req: Request, info?: Deno.ServeHandlerInfo): string {
+function clientIp(req: Request, peerAddress?: string): string {
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
     const hops = forwarded.split(",").map((hop) => hop.trim()).filter(Boolean);
     if (hops.length > 0) return hops[hops.length - 1];
   }
-  if (info?.remoteAddr && "hostname" in info.remoteAddr) {
-    return info.remoteAddr.hostname;
-  }
-  return "unknown";
+  return peerAddress ?? "unknown";
 }
 
 /**
- * Deno.serve is documented to catch a handler's thrown/rejected error and
+ * Vercel ends TLS at its edge and hands the server a plain `http:` request
+ * with `x-forwarded-proto: https`. This restores the public URL, which the
+ * same-origin check, the passkey origin and the cookie's Secure attribute all
+ * read.
+ */
+export function publicRequest(req: Request): Request {
+  if (req.headers.get("x-forwarded-proto") !== "https") return req;
+  const url = new URL(req.url);
+  if (url.protocol === "https:") return req;
+  url.protocol = "https:";
+  return new Request(url, req);
+}
+
+/**
+ * Bun.serve is documented to catch a handler's thrown/rejected error and
  * respond 500 on its own — this wrapper exists anyway as an explicit,
  * un-bypassable backstop, since a single request hitting a real db error
  * (a conflict-retry exhaustion, a malformed pipeline response) should never
@@ -661,11 +732,12 @@ function clientIp(req: Request, info?: Deno.ServeHandlerInfo): string {
  * mechanism.
  */
 export async function handler(
-  req: Request,
-  info?: Deno.ServeHandlerInfo,
+  received: Request,
+  peerAddress?: string,
 ): Promise<Response> {
+  const req = publicRequest(received);
   try {
-    const response = await route(req, clientIp(req, info));
+    const response = await route(req, clientIp(req, peerAddress));
     const headers = new Headers(response.headers);
     headers.set("x-content-type-options", "nosniff");
     headers.set("referrer-policy", "same-origin");
@@ -727,7 +799,7 @@ async function renderPage(
   page: string,
   manifest: AssetManifest,
 ): Promise<string> {
-  const html = await Deno.readTextFile(publicFile(page));
+  const html = await Bun.file(publicFile(page)).text();
   if (manifest.devMode) return html;
   const cached = renderedPageCache.get(page);
   if (cached !== undefined) return cached;
@@ -1640,35 +1712,10 @@ async function route(req: Request, ip: string): Promise<Response> {
   }
 
   if (url.pathname === "/api/live-stream" && req.method === "GET") {
-    let keepAlive: ReturnType<typeof setInterval> | undefined;
-    let streamController:
-      | ReadableStreamDefaultController<Uint8Array>
-      | undefined;
-    const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        streamController = controller;
-        await getLiveHub().subscribe(controller);
-        keepAlive = setInterval(() => {
-          try {
-            controller.enqueue(new TextEncoder().encode(": keep-alive\n\n"));
-          } catch {
-            if (keepAlive) clearInterval(keepAlive);
-          }
-        }, 15_000);
-      },
-      cancel() {
-        if (streamController) getLiveHub().unsubscribe(streamController);
-        if (keepAlive) clearInterval(keepAlive);
-      },
-    });
-    return new Response(stream, {
-      headers: {
-        "content-type": "text/event-stream",
-        "cache-control": "no-cache",
-        "connection": "keep-alive",
-        "x-accel-buffering": "no",
-      },
-    });
+    return eventStream(
+      (controller) => getLiveHub().subscribe(controller),
+      (controller) => getLiveHub().unsubscribe(controller),
+    );
   }
 
   const replayMatch = url.pathname.match(/^\/canvases\/([^/]+)\/replay$/);
@@ -1706,7 +1753,7 @@ async function route(req: Request, ip: string): Promise<Response> {
       {
         headers: {
           "cache-control": "public, max-age=3600, stale-while-revalidate=86400",
-          "deno-cdn-cache-control": "public, s-maxage=86400",
+          "vercel-cdn-cache-control": "public, s-maxage=86400",
         },
       },
     );
@@ -1750,10 +1797,8 @@ async function route(req: Request, ip: string): Promise<Response> {
     // explicitly here instead.
     //
     // The `events` query param safely participates in caching: both
-    // standard HTTP caches and Deno Deploy's edge cache key on the full
-    // request URL (method + path + query string) per RFC 9111 semantics
-    // (Deno Deploy's own caching docs state the cache follows RFC 9110/9111
-    // semantics) — ?events=none and the default full-log response are
+    // standard HTTP caches and Vercel's edge cache key on the full
+    // request URL (path + query string) — ?events=none and the default full-log response are
     // different URLs and therefore different cache entries. This mirrors
     // existing precedent in this file: /api/completed-feed is also
     // publicly cached and already varies its response by `limit`/`cursor`
@@ -1762,7 +1807,7 @@ async function route(req: Request, ip: string): Promise<Response> {
       headers: {
         "content-type": "application/x-jpaint+json",
         "cache-control": "public, max-age=3600, stale-while-revalidate=86400",
-        "deno-cdn-cache-control": "public, s-maxage=86400",
+        "vercel-cdn-cache-control": "public, s-maxage=86400",
         "content-disposition": attachmentDisposition(
           completed.title,
           canvasId,
@@ -1850,8 +1895,8 @@ async function route(req: Request, ip: string): Promise<Response> {
       );
       // Fire-and-forget by design (a slow SSE fan-out must not gate the
       // push response) — but an un-awaited rejection here is an unhandled
-      // promise rejection, and Deno terminates the whole process on one of
-      // those by default. Contain it to this push instead.
+      // promise rejection, and Bun exits the whole process on one of those
+      // by default. Contain it to this push instead.
       void broadcastEvents(canvasId, events).catch((err) => {
         console.error(`broadcastEvents failed for canvas ${canvasId}:`, err);
       });
@@ -1978,40 +2023,20 @@ async function route(req: Request, ip: string): Promise<Response> {
   if (streamMatch && req.method === "GET") {
     const canvasId = streamMatch[1];
     assertCanvasId(canvasId);
-    let keepAlive: ReturnType<typeof setInterval>;
-    let thisController: ReadableStreamDefaultController<Uint8Array>;
-    const stream = new ReadableStream<Uint8Array>({
-      async start(controller) {
-        thisController = controller;
+    return eventStream(
+      async (controller) => {
         if (!subscribers.has(canvasId)) subscribers.set(canvasId, new Set());
         subscribers.get(canvasId)!.add(controller);
         ensurePolling(canvasId);
         controller.enqueue(await snapshotChunk(canvasId));
-        keepAlive = setInterval(() => {
-          try {
-            controller.enqueue(new TextEncoder().encode(": keep-alive\n\n"));
-          } catch {
-            clearInterval(keepAlive);
-          }
-        }, 15_000);
       },
-      cancel() {
-        subscribers.get(canvasId)?.delete(thisController);
-        clearInterval(keepAlive);
-      },
-    });
-    return new Response(stream, {
-      headers: {
-        "content-type": "text/event-stream",
-        "cache-control": "no-cache",
-        "connection": "keep-alive",
-      },
-    });
+      (controller) => subscribers.get(canvasId)?.delete(controller),
+    );
   }
 
   if (
     url.pathname === "/dev/api/e2e/sign-simulated" && req.method === "POST" &&
-    Deno.env.get("PAINTING_E2E") === "1"
+    Bun.env.PAINTING_E2E === "1"
   ) {
     const now = Date.now();
     await getDb().execute({
@@ -2035,7 +2060,7 @@ async function route(req: Request, ip: string): Promise<Response> {
     return Response.json({ signed: completed.length });
   }
 
-  if (Deno.env.get("PAINTING_E2E") === "1") {
+  if (Bun.env.PAINTING_E2E === "1") {
     if (url.pathname === "/dev/api/active") {
       const canvases = await listActiveCanvases(getDb());
       return Response.json({ canvases: await withComposedPixels(canvases) });
@@ -2047,15 +2072,13 @@ async function route(req: Request, ip: string): Promise<Response> {
     }
 
     if (url.pathname === "/dev/active" || url.pathname === "/dev/completed") {
-      const html = await Deno.readTextFile(
-        publicFile(`${url.pathname.slice("/dev/".length)}.html`),
-      );
+      const html = await Bun.file(publicFile(`${url.pathname.slice("/dev/".length)}.html`)).text();
       return new Response(html, { headers: htmlHeaders() });
     }
   }
 
   if (url.pathname === "/datastar.js") {
-    const ds = await Deno.readTextFile(publicFile("datastar.js"));
+    const ds = await Bun.file(publicFile("datastar.js")).text();
     return new Response(ds, {
       headers: staticHeaders("application/javascript"),
     });
@@ -2098,7 +2121,7 @@ async function route(req: Request, ip: string): Promise<Response> {
   }
 
   if (url.pathname === "/manifest.webmanifest") {
-    const text = await Deno.readTextFile(publicFile("manifest.webmanifest"));
+    const text = await Bun.file(publicFile("manifest.webmanifest")).text();
     return new Response(text, {
       headers: staticHeaders("application/manifest+json"),
     });
@@ -2106,7 +2129,7 @@ async function route(req: Request, ip: string): Promise<Response> {
 
   const iconMatch = url.pathname.match(/^\/icons\/([a-z0-9-]+\.png)$/);
   if (iconMatch) {
-    const png = await Deno.readFile(publicFile(`icons/${iconMatch[1]}`));
+    const png = await Bun.file(publicFile(`icons/${iconMatch[1]}`)).bytes();
     return new Response(png, { headers: staticHeaders("image/png") });
   }
 
@@ -2129,7 +2152,7 @@ async function route(req: Request, ip: string): Promise<Response> {
   // manifest's "scope": "/" (already implied since this route serves from
   // "/", but explicit is cheap insurance against a future path change).
   if (url.pathname === "/sw.js") {
-    const source = await Deno.readTextFile(clientFile("sw.js"));
+    const source = await Bun.file(clientFile("sw.js")).text();
     return new Response(source, {
       headers: {
         "content-type": "application/javascript; charset=utf-8",
@@ -2140,7 +2163,7 @@ async function route(req: Request, ip: string): Promise<Response> {
   }
 
   if (url.pathname === "/sw-routing.js") {
-    const source = await Deno.readTextFile(clientFile("sw-routing.js"));
+    const source = await Bun.file(clientFile("sw-routing.js")).text();
     return new Response(source, {
       headers: {
         "content-type": "application/javascript; charset=utf-8",
@@ -2150,7 +2173,7 @@ async function route(req: Request, ip: string): Promise<Response> {
   }
 
   if (url.pathname === "/Minecraftia-Regular.ttf") {
-    const font = await Deno.readFile(publicFile("Minecraftia-Regular.ttf"));
+    const font = await Bun.file(publicFile("Minecraftia-Regular.ttf")).bytes();
     return new Response(font, {
       headers: staticHeaders("font/ttf", true),
     });
@@ -2170,10 +2193,4 @@ async function route(req: Request, ip: string): Promise<Response> {
   }
 
   return new Response("not found", { status: 404 });
-}
-
-if (import.meta.main) {
-  assertSigningKeysConfigured();
-  const configuredPort = Number(Deno.env.get("PORT") ?? "8000");
-  Deno.serve({ automaticCompression: true, port: configuredPort }, handler);
 }

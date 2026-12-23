@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 // Route-level tests for Phase 4's sign-in merge machinery: POST
 // /api/auth/merge, POST /api/auth/logout, and session_epoch enforcement.
 // Against a live database (TURSO_DB_URL/TURSO_DB_TOKEN), same isolation
@@ -15,7 +16,7 @@
 // configures WEBAUTHN_RP_ID/WEBAUTHN_ORIGINS, since every route under
 // test here is gated behind requireRelyingParty().
 
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { assertEquals, assertNotEquals } from "./support/assert.ts";
 import { handler } from "../src/server/main.ts";
 import {
   bumpSessionEpoch,
@@ -35,20 +36,14 @@ import {
 import { signMergeToken } from "../src/server/merge-token.ts";
 import { base64Url } from "../src/server/signing-keys.ts";
 
-if (!Deno.env.get("GUEST_SESSION_SECRET")) {
-  Deno.env.set(
-    "GUEST_SESSION_SECRET",
-    "test-only-guest-session-secret-32-bytes",
-  );
+if (!Bun.env.GUEST_SESSION_SECRET) {
+  Bun.env.GUEST_SESSION_SECRET = "test-only-guest-session-secret-32-bytes";
 }
-if (!Deno.env.get("PAINTING_KEYS")) {
-  Deno.env.set(
-    "PAINTING_KEYS",
-    `authmerge:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`,
-  );
+if (!Bun.env.PAINTING_KEYS) {
+  Bun.env.PAINTING_KEYS = `authmerge:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`;
 }
-Deno.env.set("WEBAUTHN_RP_ID", "localhost");
-Deno.env.set("WEBAUTHN_ORIGINS", "http://localhost");
+Bun.env.WEBAUTHN_RP_ID = "localhost";
+Bun.env.WEBAUTHN_ORIGINS = "http://localhost";
 
 const db = createDb();
 
@@ -107,7 +102,7 @@ async function canvasesSnapshot(): Promise<unknown> {
 
 // --- db.mergeProfiles(): the four row-shapes -------------------------------
 
-Deno.test("mergeProfiles: neither side has a draft — only completed canvases (if any) move, no error", async () => {
+test("mergeProfiles: neither side has a draft — only completed canvases (if any) move, no error", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -129,7 +124,7 @@ Deno.test("mergeProfiles: neither side has a draft — only completed canvases (
   }
 });
 
-Deno.test("mergeProfiles: device draft only — re-owned to the account", async () => {
+test("mergeProfiles: device draft only — re-owned to the account", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -153,7 +148,7 @@ Deno.test("mergeProfiles: device draft only — re-owned to the account", async 
   }
 });
 
-Deno.test("mergeProfiles: account draft only — untouched, nothing to reown or discard", async () => {
+test("mergeProfiles: account draft only — untouched, nothing to reown or discard", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -176,7 +171,7 @@ Deno.test("mergeProfiles: account draft only — untouched, nothing to reown or 
   }
 });
 
-Deno.test("mergeProfiles: both sides have a draft — discard one, reown the other, never both open", async () => {
+test("mergeProfiles: both sides have a draft — discard one, reown the other, never both open", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -204,7 +199,7 @@ Deno.test("mergeProfiles: both sides have a draft — discard one, reown the oth
   }
 });
 
-Deno.test("mergeProfiles: completed canvases re-own unconditionally, independent of the draft decision", async () => {
+test("mergeProfiles: completed canvases re-own unconditionally, independent of the draft decision", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -243,7 +238,7 @@ async function dropCanvasRow(id: string) {
 
 // --- POST /api/auth/merge ---------------------------------------------
 
-Deno.test("POST /api/auth/merge keep=device: discards the account's draft, re-owns the device's, sets the account cookie", async () => {
+test("POST /api/auth/merge keep=device: discards the account's draft, re-owns the device's, sets the account cookie", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -280,7 +275,7 @@ Deno.test("POST /api/auth/merge keep=device: discards the account's draft, re-ow
   }
 });
 
-Deno.test("POST /api/auth/merge keep=account: discards the device's draft, account's stays", async () => {
+test("POST /api/auth/merge keep=account: discards the device's draft, account's stays", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -312,7 +307,7 @@ Deno.test("POST /api/auth/merge keep=account: discards the device's draft, accou
   }
 });
 
-Deno.test("POST /api/auth/merge: back out (never calling it) leaves the database byte-identical", async () => {
+test("POST /api/auth/merge: back out (never calling it) leaves the database byte-identical", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -340,7 +335,7 @@ Deno.test("POST /api/auth/merge: back out (never calling it) leaves the database
   }
 });
 
-Deno.test("POST /api/auth/merge: a used token cannot be replayed — second call is a safe no-op, rejected", async () => {
+test("POST /api/auth/merge: a used token cannot be replayed — second call is a safe no-op, rejected", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -378,7 +373,7 @@ Deno.test("POST /api/auth/merge: a used token cannot be replayed — second call
   }
 });
 
-Deno.test("POST /api/auth/merge: a token replayed from a DIFFERENT device session is rejected", async () => {
+test("POST /api/auth/merge: a token replayed from a DIFFERENT device session is rejected", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const otherDeviceSess = await freshSession();
@@ -409,7 +404,7 @@ Deno.test("POST /api/auth/merge: a token replayed from a DIFFERENT device sessio
   }
 });
 
-Deno.test("POST /api/auth/merge: an expired token is rejected", async () => {
+test("POST /api/auth/merge: an expired token is rejected", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -437,7 +432,7 @@ Deno.test("POST /api/auth/merge: an expired token is rejected", async () => {
   }
 });
 
-Deno.test("POST /api/auth/merge: a stale session_epoch is rejected before any merge happens", async () => {
+test("POST /api/auth/merge: a stale session_epoch is rejected before any merge happens", async () => {
   const guestSess = await freshSession();
   const accountSess = await freshSession();
   const guestId = guestSess.guestId;
@@ -471,7 +466,7 @@ Deno.test("POST /api/auth/merge: a stale session_epoch is rejected before any me
   }
 });
 
-Deno.test("POST /api/auth/merge: rejects a malformed body (missing keep)", async () => {
+test("POST /api/auth/merge: rejects a malformed body (missing keep)", async () => {
   const guestSess = await freshSession();
   const res = await post(
     "/api/auth/merge",
@@ -496,7 +491,7 @@ async function assertCookieBelongsTo(res: Response, expectedProfileId: string) {
 
 // --- POST /api/auth/logout ----------------------------------------------
 
-Deno.test("POST /api/auth/logout issues a fresh, working guest cookie — never leaves the client cookie-less", async () => {
+test("POST /api/auth/logout issues a fresh, working guest cookie — never leaves the client cookie-less", async () => {
   const accountSess = await freshSession();
   try {
     const res = await handler(
@@ -522,7 +517,7 @@ Deno.test("POST /api/auth/logout issues a fresh, working guest cookie — never 
 
 // --- session_epoch enforcement on a mutating route -----------------------
 
-Deno.test("a mutating route rejects a session signed under a stale epoch", async () => {
+test("a mutating route rejects a session signed under a stale epoch", async () => {
   const guestId = crypto.randomUUID();
   try {
     await ensureProfile(db, guestId, Date.now());
@@ -547,7 +542,7 @@ Deno.test("a mutating route rejects a session signed under a stale epoch", async
   }
 });
 
-Deno.test("a mutating route accepts a session signed under the CURRENT epoch", async () => {
+test("a mutating route accepts a session signed under the CURRENT epoch", async () => {
   const guestId = crypto.randomUUID();
   try {
     await ensureProfile(db, guestId, Date.now());

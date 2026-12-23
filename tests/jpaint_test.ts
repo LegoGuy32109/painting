@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals, assertThrows } from "./support/assert.ts";
 import {
   buildJpaintDocument,
   decodeJpaintDocument,
@@ -36,7 +37,7 @@ const SOURCE = {
   completedAt: 2000,
 };
 
-Deno.test("buildJpaintDocument's format version is 1 and is the FIRST key", () => {
+test("buildJpaintDocument's format version is 1 and is the FIRST key", () => {
   const doc = buildJpaintDocument(SOURCE, 16, 16, []);
   assertEquals(doc.jpaint, 1);
   assertEquals(JPAINT_FORMAT_VERSION, 1);
@@ -47,7 +48,7 @@ Deno.test("buildJpaintDocument's format version is 1 and is the FIRST key", () =
   assertEquals(serialized.startsWith('{"jpaint":1,'), true);
 });
 
-Deno.test("buildJpaintDocument records width/height explicitly, never inferring from pixel count", () => {
+test("buildJpaintDocument records width/height explicitly, never inferring from pixel count", () => {
   // A 32x16 and a 16x32 canvas would have the identical pixels.length —
   // the document must still say which shape it actually is.
   const long = buildJpaintDocument(SOURCE, 32, 16, []);
@@ -56,7 +57,7 @@ Deno.test("buildJpaintDocument records width/height explicitly, never inferring 
   assertEquals([tall.width, tall.height], [16, 32]);
 });
 
-Deno.test("buildJpaintDocument carries metadata straight through, including a null author/title", () => {
+test("buildJpaintDocument carries metadata straight through, including a null author/title", () => {
   const doc = buildJpaintDocument(
     { ...SOURCE, title: null, author: null, completedAt: null },
     16,
@@ -70,7 +71,7 @@ Deno.test("buildJpaintDocument carries metadata straight through, including a nu
   assertEquals(doc.createdAt, SOURCE.createdAt);
 });
 
-Deno.test("buildJpaintDocument includes the FULL event log, unbounded — not buildCanvasReplay()'s clamped timeline", () => {
+test("buildJpaintDocument includes the FULL event log, unbounded — not buildCanvasReplay()'s clamped timeline", () => {
   const events = Array.from({ length: 50 }, (_, index) => event(index + 1));
   const doc = buildJpaintDocument(SOURCE, 16, 16, events);
   assertEquals(doc.events.length, 50);
@@ -82,7 +83,7 @@ Deno.test("buildJpaintDocument includes the FULL event log, unbounded — not bu
   assertEquals(typeof doc.events[0].cells, "string");
 });
 
-Deno.test("buildJpaintDocument round-trips an undo event's null cells and its revertsId", () => {
+test("buildJpaintDocument round-trips an undo event's null cells and its revertsId", () => {
   const events = [
     event(1),
     event(2, {
@@ -112,7 +113,7 @@ Deno.test("buildJpaintDocument round-trips an undo event's null cells and its re
 // string/JSON.parse path, not just its already-parsed-object path.
 const FIXTURE_TEXT = JSON.stringify(FIXTURE_JSON);
 
-Deno.test("decodeJpaintDocument decodes the golden fixture's values correctly", () => {
+test("decodeJpaintDocument decodes the golden fixture's values correctly", () => {
   const doc = decodeJpaintDocument(FIXTURE_TEXT);
   assertEquals(doc.jpaint, 1);
   assertEquals(doc.id, "01JPAINTFIXTURE00000000000");
@@ -147,12 +148,12 @@ Deno.test("decodeJpaintDocument decodes the golden fixture's values correctly", 
   assertEquals(pixels[2], 0);
 });
 
-Deno.test("decodeJpaintDocument also accepts an already-parsed value, not just a string", () => {
+test("decodeJpaintDocument also accepts an already-parsed value, not just a string", () => {
   const doc = decodeJpaintDocument(FIXTURE_JSON);
   assertEquals(doc.id, FIXTURE_JSON.id);
 });
 
-Deno.test("buildJpaintDocument produces output matching the golden fixture byte-for-byte", () => {
+test("buildJpaintDocument produces output matching the golden fixture byte-for-byte", () => {
   const pixelBytes = Uint8Array.from(
     atob(FIXTURE_JSON.pixels),
     (c: string) => c.charCodeAt(0),
@@ -200,7 +201,7 @@ Deno.test("buildJpaintDocument produces output matching the golden fixture byte-
 
 // --- Decoder rejection paths -----------------------------------------------
 
-Deno.test("decodeJpaintDocument rejects an unknown/future format version", () => {
+test("decodeJpaintDocument rejects an unknown/future format version", () => {
   assertThrows(
     () => decodeJpaintDocument({ ...FIXTURE_JSON, jpaint: 2 }),
     JpaintFormatError,
@@ -208,7 +209,7 @@ Deno.test("decodeJpaintDocument rejects an unknown/future format version", () =>
   );
 });
 
-Deno.test("decodeJpaintDocument rejects a document missing a required field", () => {
+test("decodeJpaintDocument rejects a document missing a required field", () => {
   const { width: _width, ...withoutWidth } = FIXTURE_JSON;
   assertThrows(
     () => decodeJpaintDocument(withoutWidth),
@@ -217,7 +218,7 @@ Deno.test("decodeJpaintDocument rejects a document missing a required field", ()
   );
 });
 
-Deno.test("decodeJpaintDocument rejects a pixel buffer length inconsistent with width x height", () => {
+test("decodeJpaintDocument rejects a pixel buffer length inconsistent with width x height", () => {
   assertThrows(
     () =>
       decodeJpaintDocument({
@@ -232,7 +233,7 @@ Deno.test("decodeJpaintDocument rejects a pixel buffer length inconsistent with 
   );
 });
 
-Deno.test("decodeJpaintDocument rejects malformed base64 in pixels", () => {
+test("decodeJpaintDocument rejects malformed base64 in pixels", () => {
   assertThrows(
     () =>
       decodeJpaintDocument({
@@ -244,7 +245,7 @@ Deno.test("decodeJpaintDocument rejects malformed base64 in pixels", () => {
   );
 });
 
-Deno.test("decodeJpaintDocument never returns a half-built document on a malformed file", () => {
+test("decodeJpaintDocument never returns a half-built document on a malformed file", () => {
   let thrown: unknown;
   let doc: unknown;
   try {

@@ -22,7 +22,7 @@
 // profile row simply reads as a null author in the meantime, rather than
 // anything permanently missing.
 //
-// Usage: deno run --allow-net --allow-env scripts/backfill-profiles.ts
+// Usage: bun scripts/backfill-profiles.ts
 // against whatever TURSO_DB_URL/TURSO_DB_TOKEN currently point at
 // (painting-local by default, matching every other script here).
 

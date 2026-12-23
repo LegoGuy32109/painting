@@ -1,4 +1,6 @@
-import { assert, assertEquals } from "@std/assert";
+import { mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { assert, assertEquals } from "./support/assert.ts";
 import { chromium, type Page } from "playwright-core";
 import { createDb, listActiveCanvases } from "../src/server/db.ts";
 import { migrateDatabase } from "../src/server/migrations.ts";
@@ -6,7 +8,7 @@ import { createEphemeralDatabase } from "../tests/support/ephemeral-turso.ts";
 import { LiveCanvasSimulator } from "../tests/support/live-canvas-simulator.ts";
 import { seedCompletedFixtures } from "../tests/support/seed-completed-fixtures.ts";
 
-const headed = Deno.args.includes("--headed");
+const headed = Bun.argv.slice(2).includes("--headed");
 const port = 8_321;
 const baseUrl = `http://127.0.0.1:${port}`;
 const runId = new Date().toISOString().replaceAll(":", "-").replace(".", "-");
@@ -14,15 +16,15 @@ const artifactDir = new URL(
   `../test-results/carousel/${runId}/`,
   import.meta.url,
 );
-await Deno.mkdir(artifactDir, { recursive: true });
+await mkdir(artifactDir, { recursive: true });
 
 console.log("Creating ephemeral Turso database for 24 live canvases...");
 const ephemeral = await createEphemeralDatabase("carousel");
-Deno.env.set("TURSO_DB_URL", ephemeral.url);
-Deno.env.set("TURSO_DB_TOKEN", ephemeral.token);
+Bun.env.TURSO_DB_URL = ephemeral.url;
+Bun.env.TURSO_DB_TOKEN = ephemeral.token;
 const db = createDb();
 let simulator: LiveCanvasSimulator | null = null;
-let server: Deno.ChildProcess | null = null;
+let server: Bun.Subprocess | null = null;
 let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null;
 
 try {
@@ -35,20 +37,19 @@ try {
   await simulator.start();
   await waitForActiveCanvases(24);
 
-  server = new Deno.Command(Deno.execPath(), {
-    args: ["run", "-A", "src/server/main.ts"],
-    cwd: new URL("..", import.meta.url),
+  server = Bun.spawn([process.execPath, "--no-env-file", "server.ts"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: {
-      ...Deno.env.toObject(),
+      ...Bun.env,
       PORT: String(port),
       TURSO_DB_URL: ephemeral.url,
       TURSO_DB_TOKEN: ephemeral.token,
       GUEST_SESSION_SECRET: "carousel-e2e-guest-session-secret-32-bytes",
       PAINTING_E2E: "1",
     },
-    stdout: "null",
+    stdout: "ignore",
     stderr: "inherit",
-  }).spawn();
+  });
   await waitForServer();
 
   browser = await chromium.launch({
@@ -518,7 +519,7 @@ try {
     try {
       server.kill("SIGTERM");
     } catch { /* already exited */ }
-    await server.status.catch(() => {});
+    await server.exited;
   }
   await simulator?.cleanup().catch(() => {});
   console.log(`Deleting ephemeral database: ${ephemeral.name}`);
@@ -611,7 +612,7 @@ async function spawnedEvents(
 
 async function recordVideo(page: Page, name: string): Promise<void> {
   const frames = new URL(`${name}-frames/`, artifactDir);
-  await Deno.mkdir(frames, { recursive: true });
+  await mkdir(frames, { recursive: true });
   for (let index = 0; index < 20; index++) {
     await page.screenshot({
       path:
@@ -620,8 +621,9 @@ async function recordVideo(page: Page, name: string): Promise<void> {
     await page.waitForTimeout(70);
   }
   const output = new URL(`${name}.mp4`, artifactDir).pathname;
-  const command = new Deno.Command("ffmpeg", {
-    args: [
+  const command = Bun.spawn(
+    [
+      "ffmpeg",
       "-y",
       "-loglevel",
       "error",
@@ -635,7 +637,7 @@ async function recordVideo(page: Page, name: string): Promise<void> {
       "yuv420p",
       output,
     ],
-  });
-  const result = await command.output();
-  if (!result.success) throw new Error(new TextDecoder().decode(result.stderr));
+    { stderr: "pipe" },
+  );
+  if (await command.exited !== 0) throw new Error(await command.stderr.text());
 }

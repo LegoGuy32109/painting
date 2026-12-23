@@ -178,19 +178,15 @@ that's an opt-in, not the default.
 
 **Cache-key safety, verified rather than assumed:** this route is publicly
 cached (`cache-control: public, max-age=3600` and
-`deno-cdn-cache-control:
+`vercel-cdn-cache-control:
 public, s-maxage=86400`), and two different response
 shapes on one path only works if the query string participates in the cache key.
 What was established:
 
-- Deno Deploy's own caching documentation states its edge cache follows RFC
-  9110/9111 HTTP semantics. Under RFC 9111, the cache key is the request's
+- Under RFC 9111, an HTTP cache's key is the request's
   method plus its full target URI — which includes the query string — so
   `?events=none` and the no-query default are, by definition, different cache
-  entries; this is standard behavior for a spec-compliant HTTP cache, not a
-  Deno-specific quirk. (The docs don't spell out query strings explicitly, so
-  this is "confirmed the cache follows the spec that guarantees it," not "found
-  an explicit query-string statement.")
+  entries. Vercel's edge cache keys on the query string too.
 - There is in-repo precedent for exactly this pattern already:
   `/api/completed-feed` is publicly cached
   (`cache-control: public,
@@ -198,8 +194,8 @@ What was established:
   `limit`/`cursor` query params with no special cache-key handling — that route
   would be visibly broken (stale/wrong pages served across different cursors) if
   query strings didn't participate in the cache key, and it isn't.
-- Browser HTTP caching (the plain `cache-control` header, independent of Deno
-  Deploy's CDN) has always keyed on the full URL including query string; this
+- Browser HTTP caching (the plain `cache-control` header, independent of
+  Vercel's CDN) has always keyed on the full URL including query string; this
   part needed no verification.
 
 No code change was needed to make this safe — it already was, by how HTTP

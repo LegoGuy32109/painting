@@ -1,4 +1,5 @@
-import { assertEquals } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals } from "./support/assert.ts";
 import { buildCanvasReplay } from "../src/server/replay.ts";
 import type { CanvasEventRow } from "../src/server/db.ts";
 import { encodeCells } from "../src/shared/cell-codec.js";
@@ -23,7 +24,7 @@ function event(
   };
 }
 
-Deno.test("completed replay keeps only the final event count", () => {
+test("completed replay keeps only the final event count", () => {
   const events = Array.from(
     { length: 4_001 },
     (_, index) =>
@@ -38,7 +39,7 @@ Deno.test("completed replay keeps only the final event count", () => {
   assertEquals(replay.durationMs, 3_999);
 });
 
-Deno.test("replay gaps are capped at half a second", () => {
+test("replay gaps are capped at half a second", () => {
   const replay = buildCanvasReplay("canvas", "Clouds", "Test Author", [
     event(1, "stroke", 0, {
       strokeId: "old",
@@ -53,7 +54,7 @@ Deno.test("replay gaps are capped at half a second", () => {
   assertEquals(replay.steps.map((step) => step.atMs), [0, 500]);
 });
 
-Deno.test("long replays preserve their capped relative timeline", () => {
+test("long replays preserve their capped relative timeline", () => {
   const replay = buildCanvasReplay(
     "canvas",
     "Long pause",
@@ -74,7 +75,7 @@ Deno.test("long replays preserve their capped relative timeline", () => {
   assertEquals(gaps.every((gap) => gap <= 500), true);
 });
 
-Deno.test("undo inside a replay window becomes a corrected snapshot", () => {
+test("undo inside a replay window becomes a corrected snapshot", () => {
   const replay = buildCanvasReplay("canvas", "Undo", "Test Author", [
     event(1, "stroke", 0, {
       strokeId: "painted",
@@ -90,7 +91,7 @@ Deno.test("undo inside a replay window becomes a corrected snapshot", () => {
   }
 });
 
-Deno.test("replay timestamps never move backward", () => {
+test("replay timestamps never move backward", () => {
   const replay = buildCanvasReplay("canvas", "Clock", "Test Author", [
     event(1, "stroke", 100, {
       strokeId: "one",
@@ -104,7 +105,7 @@ Deno.test("replay timestamps never move backward", () => {
   assertEquals(replay.steps.map((step) => step.atMs), [0, 0]);
 });
 
-Deno.test("buildCanvasReplay threads author straight through, including null", () => {
+test("buildCanvasReplay threads author straight through, including null", () => {
   const events = [
     event(1, "stroke", 0, {
       strokeId: "one",

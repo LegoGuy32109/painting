@@ -3,18 +3,18 @@
  * schema and migration ledger. This is irreversible.
  *
  * TURSO_DB_URL=<matching url> TURSO_DB_TOKEN=<token> \
- *   deno task clear:db Development --confirm Development
+ *   bun run clear:db Development --confirm Development
  */
 import {
   openEnvironmentDatabase,
   parseDatabaseEnvironment,
 } from "./database-environment.ts";
 
-const environment = parseDatabaseEnvironment(Deno.args[0]);
-const confirmIndex = Deno.args.indexOf("--confirm");
+const environment = parseDatabaseEnvironment(Bun.argv.slice(2)[0]);
+const confirmIndex = Bun.argv.slice(2).indexOf("--confirm");
 const confirmation = confirmIndex === -1
   ? undefined
-  : Deno.args[confirmIndex + 1];
+  : Bun.argv.slice(2)[confirmIndex + 1];
 if (confirmation !== environment.label) {
   throw new Error(
     `refusing to clear ${environment.database}; pass --confirm ${environment.label}`,
@@ -22,7 +22,7 @@ if (confirmation !== environment.label) {
 }
 if (
   environment.label === "Production" &&
-  !Deno.args.includes("--allow-production")
+  !Bun.argv.slice(2).includes("--allow-production")
 ) {
   throw new Error(
     "refusing to clear production; pass --allow-production as well",

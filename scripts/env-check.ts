@@ -1,20 +1,20 @@
 /**
- * `deno task env:check` — reports, grouped by tier, which of the variables
+ * `bun run env:check` — reports, grouped by tier, which of the variables
  * documented in `.env.example` (see scripts/env-manifest.ts) are present in
  * `.env`, missing, or present-but-malformed.
  *
  * Exits non-zero only when a `boot`-tier variable is missing or malformed —
- * that's the class of failure that makes `deno task dev` refuse to start at
+ * that's the class of failure that makes `bun run dev` refuse to start at
  * all (see src/server/signing-keys.ts's assertSigningKeysConfigured()).
  * `feature`/`tooling`/`optional` gaps are reported but don't fail the task.
  *
  * HARD RULE: this script never prints, logs, or returns a variable's real
  * value — only its name and a presence/shape verdict. Reads `.env` directly
- * as text rather than trusting `Deno.env`, both so a shell-exported variable
+ * as text rather than trusting `Bun.env`, both so a shell-exported variable
  * can't paper over a genuinely missing `.env` entry, and so this script
  * needs no --allow-env grant at all.
  *
- * Usage: deno run --allow-read=.env,.env.example scripts/env-check.ts
+ * Usage: bun scripts/env-check.ts
  */
 import {
   declaredNamesFrom,
@@ -35,9 +35,9 @@ type Verdict =
 async function readDotEnv(): Promise<Map<string, string> | null> {
   let text: string;
   try {
-    text = await Deno.readTextFile(".env");
+    text = await Bun.file(".env").text();
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return null;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
   const values = new Map<string, string>();
@@ -124,7 +124,7 @@ async function main(): Promise<void> {
   // this), but if something slipped through anyway, say so loudly rather
   // than silently under- or over-reporting.
   try {
-    const exampleText = await Deno.readTextFile(".env.example");
+    const exampleText = await Bun.file(".env.example").text();
     const declared = new Set(declaredNamesFrom(exampleText));
     const manifestNames = new Set(ENV_MANIFEST.map((spec) => spec.name));
     const missingFromManifest = [...declared].filter((n) => !manifestNames.has(n));
@@ -142,17 +142,17 @@ async function main(): Promise<void> {
       console.warn("");
     }
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!((error as NodeJS.ErrnoException).code === "ENOENT")) throw error;
   }
 
   const values = await readDotEnv();
   if (values === null) {
     console.log(
       "No .env file found.\n" +
-        "Run `deno task env:fill` to create one with every variable this " +
+        "Run `bun run env:fill` to create one with every variable this " +
         "project can generate or default for you.\n",
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 
   let bootFailure = false;
@@ -186,11 +186,11 @@ async function main(): Promise<void> {
 
   if (bootFailure) {
     console.log(
-      "A boot-tier variable is missing or malformed — `deno task dev` will " +
-        "refuse to start. Run `deno task env:fill` to fill in what can be " +
+      "A boot-tier variable is missing or malformed — `bun run dev` will " +
+        "refuse to start. Run `bun run env:fill` to fill in what can be " +
         "generated, or see .env.example for the expected format.",
     );
-    Deno.exit(1);
+    process.exit(1);
   }
 
   console.log("All boot-tier variables are present and well-formed.");

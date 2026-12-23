@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 // Route-level tests for Phase 5's transfer codes: generation, single-use
 // consumption, expiry, per-code attempt exhaustion, IP-keyed rate
 // limiting, and reuse of the Phase 4 four-case merge path. Against a live
@@ -12,7 +13,7 @@
 // POST /api/auth/merge, which IS gated (it's the same shared resolution
 // route Phase 4 built for passkey sign-in).
 
-import { assertEquals, assertNotEquals } from "@std/assert";
+import { assertEquals, assertNotEquals } from "./support/assert.ts";
 import { handler } from "../src/server/main.ts";
 import {
   createDb,
@@ -25,20 +26,14 @@ import { normalizeTransferCode } from "../src/shared/transfer-code.js";
 import { type GuestSession, guestSession } from "../src/server/guest-session.ts";
 import { base64Url } from "../src/server/signing-keys.ts";
 
-if (!Deno.env.get("GUEST_SESSION_SECRET")) {
-  Deno.env.set(
-    "GUEST_SESSION_SECRET",
-    "test-only-guest-session-secret-32-bytes",
-  );
+if (!Bun.env.GUEST_SESSION_SECRET) {
+  Bun.env.GUEST_SESSION_SECRET = "test-only-guest-session-secret-32-bytes";
 }
-if (!Deno.env.get("PAINTING_KEYS")) {
-  Deno.env.set(
-    "PAINTING_KEYS",
-    `transfer:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`,
-  );
+if (!Bun.env.PAINTING_KEYS) {
+  Bun.env.PAINTING_KEYS = `transfer:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`;
 }
-Deno.env.set("WEBAUTHN_RP_ID", "localhost");
-Deno.env.set("WEBAUTHN_ORIGINS", "http://localhost");
+Bun.env.WEBAUTHN_RP_ID = "localhost";
+Bun.env.WEBAUTHN_ORIGINS = "http://localhost";
 
 const db = createDb();
 
@@ -95,7 +90,7 @@ async function makeDraft(ownerId: string): Promise<string> {
   return draft.id;
 }
 
-Deno.test("POST /api/auth/transfer generates an 8-char code with a ~10-minute expiry", async () => {
+test("POST /api/auth/transfer generates an 8-char code with a ~10-minute expiry", async () => {
   const session = await freshSession();
   const ip = freshIp();
   try {
@@ -115,7 +110,7 @@ Deno.test("POST /api/auth/transfer generates an 8-char code with a ~10-minute ex
   }
 });
 
-Deno.test("transfer code happy path: a fresh browsing context lands on the code's profile", async () => {
+test("transfer code happy path: a fresh browsing context lands on the code's profile", async () => {
   const generatorSession = await freshSession();
   const consumerSession = await freshSession();
   const ip1 = freshIp();
@@ -149,7 +144,7 @@ Deno.test("transfer code happy path: a fresh browsing context lands on the code'
   }
 });
 
-Deno.test("transfer code accepts lowercase and hyphenated input", async () => {
+test("transfer code accepts lowercase and hyphenated input", async () => {
   const generatorSession = await freshSession();
   const consumerSession = await freshSession();
   try {
@@ -171,7 +166,7 @@ Deno.test("transfer code accepts lowercase and hyphenated input", async () => {
   }
 });
 
-Deno.test("a transfer code is single-use: a second consume attempt fails", async () => {
+test("a transfer code is single-use: a second consume attempt fails", async () => {
   const generatorSession = await freshSession();
   const consumerSession = await freshSession();
   const thirdSession = await freshSession();
@@ -192,7 +187,7 @@ Deno.test("a transfer code is single-use: a second consume attempt fails", async
   }
 });
 
-Deno.test("an expired transfer code is rejected", async () => {
+test("an expired transfer code is rejected", async () => {
   const generatorSession = await freshSession();
   const consumerSession = await freshSession();
   try {
@@ -217,7 +212,7 @@ Deno.test("an expired transfer code is rejected", async () => {
   }
 });
 
-Deno.test("a code is invalidated after 3 failed attempts, even if it would otherwise still be valid", async () => {
+test("a code is invalidated after 3 failed attempts, even if it would otherwise still be valid", async () => {
   const generatorSession = await freshSession();
   const consumerSession = await freshSession();
   try {
@@ -239,7 +234,7 @@ Deno.test("a code is invalidated after 3 failed attempts, even if it would other
   }
 });
 
-Deno.test("3 wrong/dead attempts against the SAME code exhaust it even from different IPs", async () => {
+test("3 wrong/dead attempts against the SAME code exhaust it even from different IPs", async () => {
   const generatorSession = await freshSession();
   try {
     const profile = await ensureProfile(db, generatorSession.guestId, Date.now());
@@ -275,7 +270,7 @@ Deno.test("3 wrong/dead attempts against the SAME code exhaust it even from diff
   }
 });
 
-Deno.test("the consume error message does not distinguish nonexistent from wrong/expired/used", async () => {
+test("the consume error message does not distinguish nonexistent from wrong/expired/used", async () => {
   const consumerSession = await freshSession();
   try {
     const neverExisted = await post(
@@ -311,7 +306,7 @@ Deno.test("the consume error message does not distinguish nonexistent from wrong
   }
 });
 
-Deno.test("IP-keyed rate limiting: consume returns 429 once the bucket is exhausted", async () => {
+test("IP-keyed rate limiting: consume returns 429 once the bucket is exhausted", async () => {
   const consumerSession = await freshSession();
   const ip = freshIp();
   try {
@@ -337,7 +332,7 @@ Deno.test("IP-keyed rate limiting: consume returns 429 once the bucket is exhaus
   }
 });
 
-Deno.test("IP-keyed rate limiting: generation returns 429 once the bucket is exhausted", async () => {
+test("IP-keyed rate limiting: generation returns 429 once the bucket is exhausted", async () => {
   const session = await freshSession();
   const ip = freshIp();
   try {
@@ -359,7 +354,7 @@ Deno.test("IP-keyed rate limiting: generation returns 429 once the bucket is exh
 
 // --- Reusing the Phase 4 four-case merge path -----------------------------
 
-Deno.test("consume, row: neither side has a draft — silent, lands on the code's profile", async () => {
+test("consume, row: neither side has a draft — silent, lands on the code's profile", async () => {
   const generatorSession = await freshSession();
   const consumerSession = await freshSession();
   try {
@@ -378,7 +373,7 @@ Deno.test("consume, row: neither side has a draft — silent, lands on the code'
   }
 });
 
-Deno.test("consume, row: device draft only — re-owned to the code's profile, silent", async () => {
+test("consume, row: device draft only — re-owned to the code's profile, silent", async () => {
   const generatorSession = await freshSession();
   const consumerSession = await freshSession();
   try {
@@ -401,7 +396,7 @@ Deno.test("consume, row: device draft only — re-owned to the code's profile, s
   }
 });
 
-Deno.test("consume, row: account draft only — untouched, silent", async () => {
+test("consume, row: account draft only — untouched, silent", async () => {
   const generatorSession = await freshSession();
   const consumerSession = await freshSession();
   try {
@@ -423,7 +418,7 @@ Deno.test("consume, row: account draft only — untouched, silent", async () => 
   }
 });
 
-Deno.test("consume, row: both sides have a draft — pending merge, no cookie set, nothing re-owned yet", async () => {
+test("consume, row: both sides have a draft — pending merge, no cookie set, nothing re-owned yet", async () => {
   const generatorSession = await freshSession();
   const consumerSession = await freshSession();
   try {

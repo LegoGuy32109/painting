@@ -14,7 +14,7 @@ import {
 const db = await openEnvironmentDatabase(
   parseDatabaseEnvironment("Production"),
 );
-if (Deno.args.includes("--dry-run")) {
+if (Bun.argv.slice(2).includes("--dry-run")) {
   const pending = await pendingMigrations(db);
   console.log(
     pending.length ? pending.join("\n") : "No pending production migrations.",

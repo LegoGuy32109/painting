@@ -1,6 +1,7 @@
+import { test } from "bun:test";
 // @ts-check
 
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "./support/assert.ts";
 import fixtures from "./fixtures/live-paintings.json" with { type: "json" };
 import { decodeCells } from "../src/shared/cell-codec.js";
 import { LiveReplay } from "../src/client/live-replay.js";
@@ -25,7 +26,7 @@ function expectedPixels(events) {
 }
 
 for (const recording of fixtures.recordings) {
-  Deno.test(`live replay keeps ${recording.title}'s ${recording.events.length} recorded batches in paint order`, () => {
+  test(`live replay keeps ${recording.title}'s ${recording.events.length} recorded batches in paint order`, () => {
     /** @type {FixtureEvent[]} */
     const strokes = recording.events.filter((event) =>
       event.kind === "stroke" && event.cells
@@ -50,7 +51,7 @@ for (const recording of fixtures.recordings) {
   });
 }
 
-Deno.test("live replay recovers from snake in clouds' undo snapshot without retaining stale queued strokes", () => {
+test("live replay recovers from snake in clouds' undo snapshot without retaining stale queued strokes", () => {
   const recording = fixtures.recordings.find((entry) =>
     entry.title === "snake in clouds"
   );

@@ -33,8 +33,8 @@ export class LiveHub {
   #missingPolls = new Map<string, number>();
   #activeCanvases: Array<{ canvas: PublicCanvas; headSequence: number }> = [];
   #cursor = 0;
-  #eventTimer: number | null = null;
-  #activeTimer: number | null = null;
+  #eventTimer: ReturnType<typeof setInterval> | null = null;
+  #activeTimer: ReturnType<typeof setInterval> | null = null;
   #running = false;
 
   constructor(db: Client, source: LiveHubSource) {

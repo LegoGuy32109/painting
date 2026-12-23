@@ -1,9 +1,10 @@
+import { mkdir } from "node:fs/promises";
 /**
  * Creates a portable JSON snapshot of every application table in the selected
- * Deno Deploy environment. It only reads the database.
+ * Vercel environment. It only reads the database.
  *
  * TURSO_DB_URL=<matching url> TURSO_DB_TOKEN=<token> \
- *   deno task backup:db Development
+ *   bun run backup:db Development
  */
 import {
   backupFileName,
@@ -11,9 +12,9 @@ import {
   parseDatabaseEnvironment,
 } from "./database-environment.ts";
 
-const environment = parseDatabaseEnvironment(Deno.args[0]);
-const output = Deno.args[1] ?? backupFileName(environment);
-const outputUrl = new URL(output, `file://${Deno.cwd()}/`);
+const environment = parseDatabaseEnvironment(Bun.argv.slice(2)[0]);
+const output = Bun.argv.slice(2)[1] ?? backupFileName(environment);
+const outputUrl = new URL(output, `file://${process.cwd()}/`);
 const db = await openEnvironmentDatabase(environment);
 
 /** @param {unknown} value */
@@ -54,8 +55,8 @@ const tables = await Promise.all(tablesResult.rows.map(async (row) => {
   };
 }));
 
-await Deno.mkdir(new URL(".", outputUrl), { recursive: true });
-await Deno.writeTextFile(
+await mkdir(new URL(".", outputUrl), { recursive: true });
+await Bun.write(
   outputUrl,
   `${
     JSON.stringify(

@@ -27,10 +27,8 @@ before adding a dependency to `src/client/`.
   (`painting-prod`/`-dev`/`-local`/`-test-*`), how to create, migrate, and
   delete them. Read it before changing a schema: dev is resettable, while
   production uses the immutable `migrations/` history and `migrate:prod`.
-- `docs/deno-deploy-env-vars.md` — how this app's environment variables are
-  scoped per Deno Deploy context (Production/Preview/Build/Local), and the
-  tooling (`scripts/set-deploy-env.ts`) needed to set a different value per
-  context under one key, which the `deno deploy` CLI can't do on its own.
+- `docs/vercel.md` — how the app is deployed: the build that compiles nothing,
+  the live streams' time limit, and which environment gets which variables.
 - `docs/signing-key-rotation.md` — how to rotate `PAINTING_KEYS`, the HMAC
   keyset behind guest session cookies (and, from Phase 3 on, WebAuthn
   challenges/merge tokens/transfer codes): generating a key, the waiting
@@ -44,33 +42,32 @@ wrong context if you don't check its result before chaining the next command).
 
 ## Database and deploy tooling lives in `scripts/`
 
-- `scripts/ephemeral-test-db.ts` (`deno task test:e2e`) — creates a throwaway
+- `scripts/ephemeral-test-db.ts` (`bun run test:e2e`) — creates a throwaway
   `painting-test-<slug>` database, runs the db test suite against it, deletes it
   in a `finally` regardless of pass/fail.
-- `scripts/migrate-prod.ts` (`deno task migrate:prod`) — applies the immutable
+- `scripts/migrate-prod.ts` (`bun run migrate:prod`) — applies the immutable
   production migration history. It refuses any database other than
   `painting-prod`.
-- `scripts/bootstrap-dev-db.ts` (`deno task bootstrap:dev`) — initializes a
+- `scripts/bootstrap-dev-db.ts` (`bun run bootstrap:dev`) — initializes a
   newly recreated empty `painting-dev` database. It is not a migration tool.
 - `scripts/backup-environment-db.ts` and `clear-environment-db.ts` — backup or
   clear a named deployment database. Read `docs/turso-databases.md` before using
   either; clearing requires explicit confirmation.
-- `scripts/save.ts` (`deno task save "message"`) — formats, type-checks,
+- `scripts/save.ts` (`bun run save "message"`) — formats, type-checks,
   commits, and pushes the current branch. It warns when the branch is master.
-- `scripts/set-deploy-env.ts` — sets one Deno Deploy env var scoped to one
-  context. Use this, not `deno deploy env add`, for anything that needs a
-  different value per context (see `docs/deno-deploy-env-vars.md` for why).
+- `scripts/vercel-output.ts` (`bun run vercel:output`) — lays the app out for
+  Vercel. Vercel runs it on every deployment.
 - `scripts/env-manifest.ts` — the declarative table of every `.env` variable
   (tier, and whether a value can be generated, defaulted, or must be supplied
   manually), shared by `env:check` and `env:fill` below.
-- `scripts/env-check.ts` (`deno task env:check`) — reports which variables
+- `scripts/env-check.ts` (`bun run env:check`) — reports which variables
   `.env` is missing or has malformed, grouped by tier; exits non-zero only
   when `PAINTING_KEYS` (the one variable the server refuses to boot without)
   is missing or invalid.
-- `scripts/env-fill.ts` (`deno task env:fill`) — appends only missing
+- `scripts/env-fill.ts` (`bun run env:fill`) — appends only missing
   generate/default variables to `.env` (never overwriting an existing line),
-  after backing it up; lists Turso/Deno Deploy variables you must supply
-  yourself. Supports `--dry-run`. A green `deno task test` never proves `.env`
+  after backing it up; lists the Turso variables you must supply
+  yourself. Supports `--dry-run`. A green `bun run test` never proves `.env`
   is complete — every `scripts/e2e-*.ts` harness injects its own env vars into
   the server subprocess it spawns, so it's self-sufficient and never touches
   the real `.env`; this pair of tasks is what actually catches that drift.
@@ -78,6 +75,6 @@ wrong context if you don't check its result before chaining the next command).
 ## Secrets
 
 `.env` is gitignored and must stay that way — it holds real Turso database
-tokens, the Turso org management key, and a Deno Deploy personal access token.
+tokens and the Turso org management key.
 `.env.example` documents every variable's shape without real values; keep it in
 sync when adding a new one.

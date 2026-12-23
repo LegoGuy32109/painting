@@ -1,9 +1,10 @@
+import { test } from "bun:test";
 // @ts-check
 // Client-side mirror of tests/compose_test.ts — same algorithm, same
 // correctness claim (exclude by strokeId, not a sequence-range rollback),
 // now exercised through src/shared/compose.js directly.
 
-import { assertEquals } from "@std/assert";
+import { assertEquals } from "./support/assert.ts";
 import { composeCanvas } from "../src/shared/compose.js";
 import { encodeCells } from "../src/shared/cell-codec.js";
 import { createPixels } from "../src/shared/paint-engine.js";
@@ -23,7 +24,7 @@ function undoEvent(revertsId) {
   return { kind: "undo", strokeId: null, cells: null, revertsId };
 }
 
-Deno.test("client composeCanvas applies stroke cells in order, last write wins per index", () => {
+test("client composeCanvas applies stroke cells in order, last write wins per index", () => {
   const pixels = composeCanvas([
     strokeEvent("a", [[0, 111]]),
     strokeEvent("b", [[0, 222]]),
@@ -31,7 +32,7 @@ Deno.test("client composeCanvas applies stroke cells in order, last write wins p
   assertEquals(pixels[0], 222);
 });
 
-Deno.test("client composeCanvas: undo excludes only the reverted stroke, surviving another device's interleaved diff", () => {
+test("client composeCanvas: undo excludes only the reverted stroke, surviving another device's interleaved diff", () => {
   const events = [
     strokeEvent("a", [[0, 111]]),
     strokeEvent("b", [[1, 222]]),

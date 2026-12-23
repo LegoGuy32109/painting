@@ -1,4 +1,5 @@
-import { assertEquals, assertMatch } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals, assertMatch } from "./support/assert.ts";
 import { handler } from "../src/server/main.ts";
 import { getAssetManifest } from "../src/server/asset-manifest.ts";
 import { base64Url } from "../src/server/signing-keys.ts";
@@ -9,24 +10,18 @@ import { base64Url } from "../src/server/signing-keys.ts";
 // is process-wide cached (see signing-keys.ts), so if guest-session_test.ts
 // already set it during this run, that value wins and this guard is a
 // no-op — this file's own tests never depend on a specific kid.
-if (!Deno.env.get("GUEST_SESSION_SECRET")) {
-  Deno.env.set(
-    "GUEST_SESSION_SECRET",
-    "test-only-guest-session-secret-32-bytes",
-  );
+if (!Bun.env.GUEST_SESSION_SECRET) {
+  Bun.env.GUEST_SESSION_SECRET = "test-only-guest-session-secret-32-bytes";
 }
-if (!Deno.env.get("PAINTING_KEYS")) {
-  Deno.env.set(
-    "PAINTING_KEYS",
-    `main:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`,
-  );
+if (!Bun.env.PAINTING_KEYS) {
+  Bun.env.PAINTING_KEYS = `main:${base64Url(crypto.getRandomValues(new Uint8Array(32)))}`;
 }
 
 function cookieFrom(response: Response): string {
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
 }
 
-Deno.test("returns html on /", async () => {
+test("returns html on /", async () => {
   const res = await handler(new Request("http://localhost/"));
   assertEquals(res.headers.get("content-type"), "text/html");
   assertMatch(res.headers.get("set-cookie") ?? "", /^painting_guest=/);
@@ -36,7 +31,7 @@ Deno.test("returns html on /", async () => {
   assertEquals(body.includes("Joy of Painting"), true);
 });
 
-Deno.test("serves each public page and establishes a guest profile", async () => {
+test("serves each public page and establishes a guest profile", async () => {
   for (const path of ["/editor", "/display", "/collection"]) {
     const response = await handler(new Request(`http://localhost${path}`));
     assertEquals(response.status, 200);
@@ -45,7 +40,7 @@ Deno.test("serves each public page and establishes a guest profile", async () =>
   }
 });
 
-Deno.test("returns the Minecraft font", async () => {
+test("returns the Minecraft font", async () => {
   const res = await handler(
     new Request("http://localhost/Minecraftia-Regular.ttf"),
   );
@@ -53,7 +48,7 @@ Deno.test("returns the Minecraft font", async () => {
   assertMatch(res.headers.get("cache-control") ?? "", /immutable/);
 });
 
-Deno.test("returns the stylesheet at its content-hashed, immutable URL", async () => {
+test("returns the stylesheet at its content-hashed, immutable URL", async () => {
   const manifest = await getAssetManifest(false);
   const hashedPath = manifest.byLogicalPath.get("/style.css")?.hashedPath;
   assertMatch(hashedPath ?? "", /^\/style\.[0-9a-f]{8}\.css$/);
@@ -67,7 +62,7 @@ Deno.test("returns the stylesheet at its content-hashed, immutable URL", async (
   );
 });
 
-Deno.test("serves browser modules at their content-hashed, immutable URLs", async () => {
+test("serves browser modules at their content-hashed, immutable URLs", async () => {
   const manifest = await getAssetManifest(false);
   const hashedPath = manifest.byLogicalPath.get("/local-db.js")?.hashedPath;
   assertMatch(hashedPath ?? "", /^\/local-db\.[0-9a-f]{8}\.js$/);
@@ -81,12 +76,12 @@ Deno.test("serves browser modules at their content-hashed, immutable URLs", asyn
   assertMatch(await res.text(), /export function deleteCanvasLocal/);
 });
 
-Deno.test("unknown paths return 404 instead of the application shell", async () => {
+test("unknown paths return 404 instead of the application shell", async () => {
   const res = await handler(new Request("http://localhost/missing.js"));
   assertEquals(res.status, 404);
 });
 
-Deno.test("unhashed logical asset paths are no longer served directly", async () => {
+test("unhashed logical asset paths are no longer served directly", async () => {
   // The old hand-bumped ?v=N scheme is gone: an asset is only reachable at
   // its content-hashed URL now (see asset-manifest.ts). Serving the bare
   // logical path would be a stale-serving trap, so it 404s instead.
@@ -96,7 +91,7 @@ Deno.test("unhashed logical asset paths are no longer served directly", async ()
   }
 });
 
-Deno.test("write routes require the signed guest cookie", async () => {
+test("write routes require the signed guest cookie", async () => {
   const canvasId = "01K00000000000000000000000";
   const body = JSON.stringify({ events: [], heartbeatActive: false });
   const missing = await handler(
@@ -122,12 +117,12 @@ Deno.test("write routes require the signed guest cookie", async () => {
   assertEquals(tampered.status, 401);
 });
 
-Deno.test("GET /api/me requires a signed guest cookie, same as its /api/me/* siblings", async () => {
+test("GET /api/me requires a signed guest cookie, same as its /api/me/* siblings", async () => {
   const res = await handler(new Request("http://localhost/api/me"));
   assertEquals(res.status, 401);
 });
 
-Deno.test("guest profiles are issued once in a protected cookie", async () => {
+test("guest profiles are issued once in a protected cookie", async () => {
   const first = await handler(new Request("https://paint.example/"));
   const setCookie = first.headers.get("set-cookie") ?? "";
   assertMatch(setCookie, /HttpOnly/);
@@ -143,7 +138,7 @@ Deno.test("guest profiles are issued once in a protected cookie", async () => {
   assertEquals(second.headers.has("set-cookie"), false);
 });
 
-Deno.test("returns the browser modules at their content-hashed URLs", async () => {
+test("returns the browser modules at their content-hashed URLs", async () => {
   const manifest = await getAssetManifest(false);
   for (
     const path of [
@@ -170,7 +165,7 @@ Deno.test("returns the browser modules at their content-hashed URLs", async () =
   }
 });
 
-Deno.test("rewritten pages have no cache-busting query strings and no unhashed asset references", async () => {
+test("rewritten pages have no cache-busting query strings and no unhashed asset references", async () => {
   for (const path of ["/", "/editor", "/display", "/collection"]) {
     const res = await handler(new Request(`http://localhost${path}`));
     const body = await res.text();
@@ -191,7 +186,7 @@ Deno.test("rewritten pages have no cache-busting query strings and no unhashed a
   }
 });
 
-Deno.test("the served import map covers the full module graph, not just entry points", async () => {
+test("the served import map covers the full module graph, not just entry points", async () => {
   const res = await handler(new Request("http://localhost/editor"));
   const body = await res.text();
   const match = body.match(/<script type="importmap">([^<]+)<\/script>/);
@@ -211,7 +206,7 @@ Deno.test("the served import map covers the full module graph, not just entry po
   assertEquals("/base.css" in importMap.imports, false);
 });
 
-Deno.test("GET /asset-manifest.json exposes the manifest for the service worker to consume", async () => {
+test("GET /asset-manifest.json exposes the manifest for the service worker to consume", async () => {
   const manifest = await getAssetManifest(false);
   const res = await handler(
     new Request("http://localhost/asset-manifest.json"),
@@ -226,7 +221,7 @@ Deno.test("GET /asset-manifest.json exposes the manifest for the service worker 
   );
 });
 
-Deno.test("serves the web app manifest with the required PWA fields", async () => {
+test("serves the web app manifest with the required PWA fields", async () => {
   const res = await handler(
     new Request("http://localhost/manifest.webmanifest"),
   );
@@ -251,7 +246,7 @@ Deno.test("serves the web app manifest with the required PWA fields", async () =
   );
 });
 
-Deno.test("serves /sw.js at root scope with no-cache and Service-Worker-Allowed", async () => {
+test("serves /sw.js at root scope with no-cache and Service-Worker-Allowed", async () => {
   const res = await handler(new Request("http://localhost/sw.js"));
   assertEquals(res.status, 200);
   assertEquals(
@@ -263,14 +258,14 @@ Deno.test("serves /sw.js at root scope with no-cache and Service-Worker-Allowed"
   assertMatch(await res.text(), /classifyRequest/);
 });
 
-Deno.test("serves the service worker's imported routing module", async () => {
+test("serves the service worker's imported routing module", async () => {
   const res = await handler(new Request("http://localhost/sw-routing.js"));
   assertEquals(res.status, 200);
   assertEquals(res.headers.get("cache-control"), "no-cache");
   assertMatch(await res.text(), /export function classifyRequest/);
 });
 
-Deno.test("serves the offline fallback page through the same asset rewrite as real pages", async () => {
+test("serves the offline fallback page through the same asset rewrite as real pages", async () => {
   const res = await handler(new Request("http://localhost/offline.html"));
   assertEquals(res.status, 200);
   const body = await res.text();
@@ -278,7 +273,7 @@ Deno.test("serves the offline fallback page through the same asset rewrite as re
   assertMatch(body, /href="\/base\.[0-9a-f]{8}\.css"/);
 });
 
-Deno.test("serves every icon referenced from the manifest as a real PNG", async () => {
+test("serves every icon referenced from the manifest as a real PNG", async () => {
   for (
     const path of [
       "/icons/icon-192.png",
@@ -303,7 +298,7 @@ Deno.test("serves every icon referenced from the manifest as a real PNG", async 
   }
 });
 
-Deno.test("the CSP on every real page allows the service worker and blob: images", async () => {
+test("the CSP on every real page allows the service worker and blob: images", async () => {
   const res = await handler(new Request("http://localhost/"));
   const csp = res.headers.get("content-security-policy") ?? "";
   assertMatch(csp, /worker-src 'self'/);
@@ -311,7 +306,7 @@ Deno.test("the CSP on every real page allows the service worker and blob: images
   assertMatch(csp, /img-src[^;]*blob:/);
 });
 
-Deno.test("every real page carries viewport-fit=cover, the manifest link, and the apple touch icon", async () => {
+test("every real page carries viewport-fit=cover, the manifest link, and the apple touch icon", async () => {
   for (const path of ["/", "/editor", "/display", "/collection"]) {
     const res = await handler(new Request(`http://localhost${path}`));
     const body = await res.text();

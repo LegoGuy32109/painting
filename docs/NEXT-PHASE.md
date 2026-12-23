@@ -131,7 +131,7 @@ The phase does not add persistence, accounts, or new client dependencies.
 5. Add the drag ghost, target transitions, success confirmation, cancellation,
    and reduced-motion behavior.
 6. Verify mouse, touch, and pen behavior on vertical phones. Run
-   `deno task check` and `deno task test`.
+   `bun run check` and `bun run test`.
 
 ## Acceptance checklist
 
@@ -144,7 +144,7 @@ The phase does not add persistence, accounts, or new client dependencies.
 - A drag begins only after 6 CSS pixels and always ends with either a clear
   success confirmation or a return-to-source cancellation.
 - No native drag image appears, and painting on the canvas still works normally.
-- `deno task check`, `deno task test`, and README lint all pass.
+- `bun run check`, `bun run test`, and README lint all pass.
 
 ## Deferred beyond this phase
 

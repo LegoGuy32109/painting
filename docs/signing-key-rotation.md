@@ -39,14 +39,13 @@ prepend the new key and keep the old one(s):
 PAINTING_KEYS=k4:<new-key>,k3:<old-key>,k2:<older-key>
 ```
 
-Set this per context with `scripts/set-deploy-env.ts` — **not**
-`deno deploy env add`, which forces one value across every context and is
-exactly wrong here (see `docs/deno-deploy-env-vars.md`). Production, Preview,
+Set this per environment (see `docs/vercel.md`). Production, Preview,
 and Local each carry their own independent keyset; rotate them independently,
-on whatever schedule each context needs.
+on whatever schedule each environment needs.
 
 ```bash
-deno run -A scripts/set-deploy-env.ts Production PAINTING_KEYS "k4:<new-key>,k3:<old-key>"
+bunx vercel env rm PAINTING_KEYS production
+bunx vercel env add PAINTING_KEYS production   # paste k4:<new-key>,k3:<old-key>
 ```
 
 ### 3. Deploy
@@ -89,7 +88,8 @@ After the waiting period, drop the oldest entry from `PAINTING_KEYS` in each
 context:
 
 ```bash
-deno run -A scripts/set-deploy-env.ts Production PAINTING_KEYS "k4:<new-key>,k3:<old-key>"
+bunx vercel env rm PAINTING_KEYS production
+bunx vercel env add PAINTING_KEYS production   # paste k4:<new-key>,k3:<old-key>
 ```
 
 Verify the deploy picked it up (`assertSigningKeysConfigured()` hard-fails

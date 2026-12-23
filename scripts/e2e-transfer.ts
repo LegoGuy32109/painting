@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // End-to-end test for Phase 5's transfer codes, driven through a REAL
 // Chromium instance: generate a code in one browser context (device A),
 // consume it in a completely separate, fresh browser context (device B —
@@ -42,29 +43,28 @@ async function waitForServer(): Promise<void> {
 
 console.log("Creating ephemeral Turso database for the transfer-code e2e run...");
 const ephemeral = await createEphemeralDatabase("transfer");
-let server: Deno.ChildProcess | null = null;
+let server: Bun.Subprocess | null = null;
 let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null;
 
 try {
-  Deno.env.set("TURSO_DB_URL", ephemeral.url);
-  Deno.env.set("TURSO_DB_TOKEN", ephemeral.token);
+  Bun.env.TURSO_DB_URL = ephemeral.url;
+  Bun.env.TURSO_DB_TOKEN = ephemeral.token;
   const db = createDb();
   await migrateDatabase(db);
 
-  server = new Deno.Command(Deno.execPath(), {
-    args: ["run", "-A", "src/server/main.ts"],
-    cwd: new URL("..", import.meta.url),
+  server = Bun.spawn([process.execPath, "--no-env-file", "server.ts"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: {
-      ...Deno.env.toObject(),
+      ...Bun.env,
       PORT: String(port),
       TURSO_DB_URL: ephemeral.url,
       TURSO_DB_TOKEN: ephemeral.token,
       GUEST_SESSION_SECRET: "transfer-e2e-guest-session-secret-32-bytes",
       PAINTING_KEYS: `e2e:${randomKey()}`,
     },
-    stdout: "null",
+    stdout: "ignore",
     stderr: "inherit",
-  }).spawn();
+  });
   await waitForServer();
 
   browser = await chromium.launch({
@@ -158,7 +158,7 @@ try {
 } finally {
   await browser?.close();
   server?.kill();
-  await server?.status;
+  await server?.exited;
   console.log("Deleting ephemeral database...");
   await ephemeral.remove();
 }

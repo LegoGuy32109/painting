@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { test } from "bun:test";
+import { assertEquals, assertThrows } from "./support/assert.ts";
 import {
   relyingParty,
   requireRelyingParty,
@@ -7,22 +8,22 @@ import { HttpError } from "../src/server/protocol.ts";
 
 function withEnv<T>(vars: Record<string, string | undefined>, fn: () => T): T {
   const previous = new Map<string, string | undefined>();
-  for (const key of Object.keys(vars)) previous.set(key, Deno.env.get(key));
+  for (const key of Object.keys(vars)) previous.set(key, Bun.env[key]);
   try {
     for (const [key, value] of Object.entries(vars)) {
-      if (value === undefined) Deno.env.delete(key);
-      else Deno.env.set(key, value);
+      if (value === undefined) delete Bun.env[key];
+      else Bun.env[key] = value;
     }
     return fn();
   } finally {
     for (const [key, value] of previous) {
-      if (value === undefined) Deno.env.delete(key);
-      else Deno.env.set(key, value);
+      if (value === undefined) delete Bun.env[key];
+      else Bun.env[key] = value;
     }
   }
 }
 
-Deno.test("relyingParty returns null when either env var is unset", () => {
+test("relyingParty returns null when either env var is unset", () => {
   withEnv(
     { WEBAUTHN_RP_ID: undefined, WEBAUTHN_ORIGINS: undefined },
     () => {
@@ -43,7 +44,7 @@ Deno.test("relyingParty returns null when either env var is unset", () => {
   );
 });
 
-Deno.test("relyingParty parses a comma-separated origin allowlist", () => {
+test("relyingParty parses a comma-separated origin allowlist", () => {
   withEnv(
     {
       WEBAUTHN_RP_ID: "example.test",
@@ -61,7 +62,7 @@ Deno.test("relyingParty parses a comma-separated origin allowlist", () => {
   );
 });
 
-Deno.test("requireRelyingParty 501s when config is unset", () => {
+test("requireRelyingParty 501s when config is unset", () => {
   withEnv(
     { WEBAUTHN_RP_ID: undefined, WEBAUTHN_ORIGINS: undefined },
     () => {
@@ -77,7 +78,7 @@ Deno.test("requireRelyingParty 501s when config is unset", () => {
   );
 });
 
-Deno.test("requireRelyingParty 501s when the request origin isn't allowlisted", () => {
+test("requireRelyingParty 501s when the request origin isn't allowlisted", () => {
   withEnv(
     {
       WEBAUTHN_RP_ID: "example.test",
@@ -88,7 +89,7 @@ Deno.test("requireRelyingParty 501s when the request origin isn't allowlisted", 
         () =>
           requireRelyingParty(
             new Request("https://example.test/api/auth/register/options", {
-              headers: { origin: "https://preview-123.deno.dev" },
+              headers: { origin: "https://preview-123.vercel.app" },
             }),
           ),
         HttpError,
@@ -98,7 +99,7 @@ Deno.test("requireRelyingParty 501s when the request origin isn't allowlisted", 
   );
 });
 
-Deno.test("requireRelyingParty succeeds for an allowlisted origin", () => {
+test("requireRelyingParty succeeds for an allowlisted origin", () => {
   withEnv(
     {
       WEBAUTHN_RP_ID: "example.test",
@@ -115,7 +116,7 @@ Deno.test("requireRelyingParty succeeds for an allowlisted origin", () => {
   );
 });
 
-Deno.test("requireRelyingParty falls back to the request URL's own origin when no Origin header is sent", () => {
+test("requireRelyingParty falls back to the request URL's own origin when no Origin header is sent", () => {
   withEnv(
     {
       WEBAUTHN_RP_ID: "localhost",

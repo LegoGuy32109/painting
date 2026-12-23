@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 // Captures the two PWA install-dialog screenshots referenced from
 // manifest.webmanifest (public/icons/screenshot-{narrow,wide}.png). Real
 // captures only — if this can't run (no browser, no server), it must fail
@@ -37,22 +39,21 @@ async function waitForServer(): Promise<void> {
   throw new Error("server did not come up in time");
 }
 
-let server: Deno.ChildProcess | null = null;
+let server: Bun.Subprocess | null = null;
 let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null;
 
 try {
-  server = new Deno.Command(Deno.execPath(), {
-    args: ["run", "-A", "src/server/main.ts"],
-    cwd: new URL("..", import.meta.url),
+  server = Bun.spawn([process.execPath, "--no-env-file", "server.ts"], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
     env: {
-      ...Deno.env.toObject(),
+      ...Bun.env,
       PORT: String(port),
       PAINTING_KEYS: `screenshot:${randomKey()}`,
       GUEST_SESSION_SECRET: "screenshot-generation-guest-secret-32-bytes",
     },
-    stdout: "null",
+    stdout: "ignore",
     stderr: "inherit",
-  }).spawn();
+  });
   await waitForServer();
 
   browser = await chromium.launch({
@@ -61,7 +62,7 @@ try {
   });
 
   const outDir = new URL("../public/icons/", import.meta.url);
-  await Deno.mkdir(outDir, { recursive: true });
+  await mkdir(outDir, { recursive: true });
 
   // wide: the marketing landing page, desktop-ish viewport.
   {
@@ -93,5 +94,5 @@ try {
 } finally {
   await browser?.close();
   server?.kill();
-  await server?.status;
+  await server?.exited;
 }

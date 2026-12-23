@@ -4,7 +4,7 @@
 // time-slug means multiple runs (local + CI, or several CI jobs) can each
 // have their own database on the account at once without colliding.
 //
-// Usage: deno run --allow-net --allow-env --allow-read --allow-run scripts/ephemeral-test-db.ts
+// Usage: bun run test:e2e:routes
 
 const API_BASE = "https://api.turso.tech/v1";
 
@@ -12,7 +12,7 @@ const apiKey = requireEnv("TURSO_API_KEY");
 const orgSlug = requireEnv("TURSO_ORG_SLUG");
 
 function requireEnv(name: string): string {
-  const value = Deno.env.get(name);
+  const value = Bun.env[name];
   if (!value) throw new Error(`${name} must be set`);
   return value;
 }
@@ -71,26 +71,27 @@ let exitCode = 1;
 try {
   const { createDb } = await import("../src/server/db.ts");
   const { migrateDatabase } = await import("../src/server/migrations.ts");
-  Deno.env.set("TURSO_DB_URL", dbUrl);
-  Deno.env.set("TURSO_DB_TOKEN", token);
+  Bun.env.TURSO_DB_URL = dbUrl;
+  Bun.env.TURSO_DB_TOKEN = token;
 
   const db = createDb();
   await migrateDatabase(db);
   console.log(`Migrated ${name}, running tests...`);
 
-  const testProcess = new Deno.Command(Deno.execPath(), {
-    args: [
-      "test",
-      "--allow-net",
-      "--allow-env",
-      "--allow-read",
-      "tests/db_test.ts",
-      "tests/sync-routes_test.ts",
-      "tests/auth-merge_test.ts",
-      "tests/transfer-codes_test.ts",
-    ],
+  const testProcess = Bun.spawn([
+    process.execPath,
+    "--no-env-file",
+    "test",
+    "--isolate",
+    "--timeout",
+    "60000",
+    "./tests/db_test.ts",
+    "./tests/sync-routes_test.ts",
+    "./tests/auth-merge_test.ts",
+    "./tests/transfer-codes_test.ts",
+  ], {
     env: {
-      ...Deno.env.toObject(),
+      ...Bun.env,
       TURSO_DB_URL: dbUrl,
       TURSO_DB_TOKEN: token,
       GUEST_SESSION_SECRET: "ephemeral-test-guest-session-secret-32-bytes",
@@ -98,11 +99,10 @@ try {
     stdout: "inherit",
     stderr: "inherit",
   });
-  const { code } = await testProcess.output();
-  exitCode = code;
+  exitCode = await testProcess.exited;
 } finally {
   console.log(`Deleting ephemeral database: ${name}`);
   await deleteDatabase(name);
 }
 
-Deno.exit(exitCode);
+process.exit(exitCode);
