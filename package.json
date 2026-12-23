@@ -7,6 +7,7 @@
     "check": "tsc && tsc --project tsconfig.worker.json",
     "test": "bun --no-env-file test --isolate --path-ignore-patterns='tests/{db,sync-routes,auth-merge,transfer-codes}_test.ts' ./tests",
     "test:db": "bun --env-file=.env test --isolate --timeout 60000 ./tests/db_test.ts",
+    "test:routes": "bun --env-file=.env test --isolate --timeout 60000 ./tests/sync-routes_test.ts",
     "test:replay": "bun --no-env-file test ./tests/live-replay_test.js",
     "test:e2e": "bun run test:e2e:routes && bun run test:e2e:carousel",
     "test:e2e:routes": "bun --env-file=.env scripts/ephemeral-test-db.ts",
